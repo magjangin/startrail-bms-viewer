@@ -1,4 +1,4 @@
-# .NET / Avalonia build outputs
+﻿# .NET / Avalonia build outputs
 bin/
 obj/
 .vs/
@@ -15,3 +15,4 @@ obj/
 # OS
 Thumbs.db
 .DS_Store
+publish/
