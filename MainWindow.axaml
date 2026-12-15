@@ -1,0 +1,77 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="RhythmBmsViewer.MainWindow"
+        Title="Rhythm BMS Viewer"
+        Width="1360" Height="820"
+        MinWidth="960" MinHeight="600"
+        Background="#16181F">
+  <Grid RowDefinitions="Auto,*" Margin="12" RowSpacing="10">
+    <!-- 상단 바 -->
+    <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+      <ComboBox x:Name="GameCombo" Grid.Column="0" Width="210" SelectionChanged="OnGameChanged">
+        <ComboBoxItem Content="Sixtar Gate: STARGAZER" Tag="Stargazer" />
+        <ComboBoxItem Content="Sixtar Gate: STARTRAIL" Tag="Startrail" />
+        <ComboBoxItem Content="GUNVOLT RECORDS Cychronicle" Tag="Grc" />
+      </ComboBox>
+      <TextBox x:Name="PathBox" Grid.Column="1" PlaceholderText="게임 설치 폴더 경로" />
+      <Button Grid.Column="2" Content="폴더 스캔" Click="OnScanClicked" />
+      <TextBlock x:Name="StatusText" Grid.Column="3" VerticalAlignment="Center" Margin="6,0,0,0" Foreground="#8A94A8" Text="준비됨" />
+    </Grid>
+
+    <!-- 본문 -->
+    <Grid Grid.Row="1" ColumnDefinitions="340,*" ColumnSpacing="12">
+      <!-- 왼쪽: 검색 + 곡 목록 -->
+      <Grid Grid.Column="0" RowDefinitions="Auto,*" RowSpacing="8">
+        <TextBox x:Name="SearchBox" Grid.Row="0" PlaceholderText="곡 검색..." TextChanged="OnSearchChanged" />
+        <ListBox x:Name="SongList" Grid.Row="1" SelectionChanged="OnSongSelected"
+                 Background="#15171F" BorderBrush="#2A2F3D" BorderThickness="1" CornerRadius="4" />
+      </Grid>
+
+      <!-- 오른쪽: 커버 + 메타정보/난이도 + BMS/원문 탭 -->
+      <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="10">
+        <Border Grid.Row="0" Padding="14" CornerRadius="8" Background="#1F222C" BorderBrush="#2E3342" BorderThickness="1">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+            <Border x:Name="CoverBorder"
+                    Grid.Column="0"
+                    Width="144" Height="144"
+                    CornerRadius="8"
+                    ClipToBounds="True"
+                    Background="#14161D"
+                    BorderBrush="#343A4C"
+                    BorderThickness="1">
+              <Panel>
+                <TextBlock x:Name="NoCoverText"
+                           Text="NO COVER"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           FontSize="11"
+                           Foreground="#5B6478" />
+                <Image x:Name="CoverImage" Stretch="Uniform" />
+              </Panel>
+            </Border>
+            <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+              <TextBlock x:Name="SongTitleText" Grid.Row="0" FontSize="18" FontWeight="Bold" Foreground="#F4F7FC" Text="곡을 선택하세요" TextTrimming="CharacterEllipsis" />
+              <TextBlock x:Name="ChartInfoText" Grid.Row="1" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="#B4BFD4" Text="곡과 차트를 선택하면 커버와 BMS가 표시됩니다." />
+              <WrapPanel Grid.Row="2" Orientation="Horizontal" ItemSpacing="8" LineSpacing="6">
+                <TextBlock Text="난이도:" VerticalAlignment="Center" Foreground="#A9B3C4" />
+                <ComboBox x:Name="ChartCombo" Width="210" SelectionChanged="OnChartSelected" />
+                <Button x:Name="ExportBmsBtn" Content=".bms 내보내기" Click="OnExportBmsClicked" IsEnabled="False" />
+                <Button x:Name="CopyBmsBtn" Content="BMS 복사" Click="OnCopyBmsClicked" IsEnabled="False" />
+                <Button x:Name="ExportPkgBtn" Content="폴더째 추출 (ogg+커버+BMS)" Click="OnExportPackageClicked" IsEnabled="False" />
+              </WrapPanel>
+            </Grid>
+          </Grid>
+        </Border>
+
+        <TabControl Grid.Row="1">
+          <TabItem Header="변환된 BMS (.bms)">
+            <TextBox x:Name="BmsPreviewBox" IsReadOnly="True" FontFamily="Consolas" AcceptsReturn="True" TextWrapping="NoWrap" />
+          </TabItem>
+          <TabItem Header="원문 / 디코딩 텍스트">
+            <TextBox x:Name="RawPreviewBox" IsReadOnly="True" FontFamily="Consolas" AcceptsReturn="True" TextWrapping="NoWrap" />
+          </TabItem>
+        </TabControl>
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>
