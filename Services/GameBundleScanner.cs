@@ -128,9 +128,9 @@ public static class GameBundleScanner
 
         Parallel.ForEach(bundleFiles, file =>
         {
+            var am = new AssetsManager();
             try
             {
-                var am = new AssetsManager();
                 var bun = am.LoadBundleFile(file);
                 var afile = am.LoadAssetsFileFromBundle(bun, 0);
                 foreach (var info in afile.file.AssetInfos)
@@ -182,6 +182,10 @@ public static class GameBundleScanner
             {
                 // 비차트 번들 무시
             }
+            finally
+            {
+                am.UnloadAll(true); // 번들 파일 핸들 해제 (게임 폴더 파일 잠금 방지)
+            }
         });
 
         var grouped = chartEntries
@@ -222,15 +226,22 @@ public static class GameBundleScanner
 
         var slots = new List<ChartSlot>();
         var am = new AssetsManager();
-        var bun = am.LoadBundleFile(song.BundlePath);
-        var afile = am.LoadAssetsFileFromBundle(bun, 0);
-        foreach (var info in afile.file.AssetInfos)
+        try
         {
-            if ((AssetClassID)info.TypeId != AssetClassID.TextAsset) continue;
-            var bf = am.GetBaseField(afile, info);
-            string name = bf["m_Name"].AsString;
-            if (name.StartsWith("SXGTBIN_", StringComparison.OrdinalIgnoreCase))
-                slots.Add(new ChartSlot(name, song.BundlePath));
+            var bun = am.LoadBundleFile(song.BundlePath);
+            var afile = am.LoadAssetsFileFromBundle(bun, 0);
+            foreach (var info in afile.file.AssetInfos)
+            {
+                if ((AssetClassID)info.TypeId != AssetClassID.TextAsset) continue;
+                var bf = am.GetBaseField(afile, info);
+                string name = bf["m_Name"].AsString;
+                if (name.StartsWith("SXGTBIN_", StringComparison.OrdinalIgnoreCase))
+                    slots.Add(new ChartSlot(name, song.BundlePath));
+            }
+        }
+        finally
+        {
+            am.UnloadAll(true);
         }
         slots.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         return slots;
@@ -258,16 +269,23 @@ public static class GameBundleScanner
     private static string? ReadTextAsset(string bundlePath, string assetName)
     {
         var am = new AssetsManager();
-        var bun = am.LoadBundleFile(bundlePath);
-        var afile = am.LoadAssetsFileFromBundle(bun, 0);
-        foreach (var info in afile.file.AssetInfos)
+        try
         {
-            if ((AssetClassID)info.TypeId != AssetClassID.TextAsset) continue;
-            var bf = am.GetBaseField(afile, info);
-            if (string.Equals(bf["m_Name"].AsString, assetName, StringComparison.OrdinalIgnoreCase))
-                return Encoding.UTF8.GetString(bf["m_Script"].AsByteArray);
+            var bun = am.LoadBundleFile(bundlePath);
+            var afile = am.LoadAssetsFileFromBundle(bun, 0);
+            foreach (var info in afile.file.AssetInfos)
+            {
+                if ((AssetClassID)info.TypeId != AssetClassID.TextAsset) continue;
+                var bf = am.GetBaseField(afile, info);
+                if (string.Equals(bf["m_Name"].AsString, assetName, StringComparison.OrdinalIgnoreCase))
+                    return Encoding.UTF8.GetString(bf["m_Script"].AsByteArray);
+            }
+            return null;
         }
-        return null;
+        finally
+        {
+            am.UnloadAll(true);
+        }
     }
 
     public static (int Width, int Height, byte[] Bgra)? LoadCoverBgra(SongEntry song)
