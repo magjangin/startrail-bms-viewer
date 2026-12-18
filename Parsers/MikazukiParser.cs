@@ -121,7 +121,7 @@ public static partial class MikazukiParser
                         Math.Max(start.Beat, absBeat),
                         laneIdx,
                         start.LaneName,
-                        NoteKind.Hold
+                        start.Kind == NoteKind.Gate ? NoteKind.Gate : NoteKind.Hold // 게이트 홀드는 04/05로 출력
                     ));
                 }
                 else
@@ -131,9 +131,10 @@ public static partial class MikazukiParser
             }
         }
 
-        // 짝이 안 닫힌 홀드 시작 노트 방어 처리
+        // 짝이 안 닫힌 홀드 시작 노트 방어 처리 (게이트는 게이트 단노트 04 유지)
         foreach (var (laneIdx, start) in activeHolds)
-            notes.Add(new ParsedNote(start.TimeSec, start.TimeSec, start.Beat, start.Beat, laneIdx, start.LaneName, NoteKind.Tap));
+            notes.Add(new ParsedNote(start.TimeSec, start.TimeSec, start.Beat, start.Beat, laneIdx, start.LaneName,
+                start.Kind == NoteKind.Gate ? NoteKind.Gate : NoteKind.Tap));
 
         notes.Sort((a, b) => a.TimeSec.CompareTo(b.TimeSec));
         double duration = notes.Count > 0 ? notes.Max(n => n.EndTimeSec) : currentTimeSec;
