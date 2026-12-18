@@ -11,6 +11,18 @@ A standalone bundle BMS viewer & exporter for **Sixtar Gate: STARTRAIL**.
 - Extracts `<songID>_jacket` cover art (`16:9` rectangle) and `<songID>.bank` audio (FSB5 Vorbis `.ogg`)
 - Generates `.bms` in the `#BMSEDITER_PROFILE startrail` format (channels `11, 12, 13, 14, 15, 18`, holds `02`/`03`, gates `04`/`05`)
 
+## BMS Output Rules
+- Channels and keysound codes follow the `#BMSEDITER_PROFILE` format above.
+- Audio offset: measure 0 starts `#TPO::VAL` ms into the audio, so `-TPO` is written. `#BMSEDITER_OFFSET <ms>` is written right below `#BMSEDITER_PROFILE` in `0.####` format and omitted when 0 (editor rule: chart time = audio time + ms/1000, limited to ±60000 ms).
+- Collisions: events that land on the same channel and slot (192 per measure) are never overwritten. A hold end wins and the following hold start/note is moved 1/768 measure later; distinct times that round to the same slot are placed at their own 1/768 position. Truly simultaneous notes that still cannot be placed are merged, and the status bar shows a "N notes overlapped and were merged" warning.
+- BPM table: BPM values are rounded to the printed precision (3 decimals) and registered once in `#BPM01-FF`; beyond 255 distinct values the remaining changes cannot be written and a warning is shown.
+- File names: Windows-invalid characters in bundle/asset names (`<>:"/\|?*`, control characters) become `_`, trailing dots/spaces are removed, reserved names (`CON`, `PRN`, `AUX`, `NUL`, `COM1-9`, `LPT1-9`) get a `_` prefix, and duplicates within one folder export become `name (2).bms`.
+
+## Known Limitations
+- In chained holds (end and next start at the same instant) the next start is written 1/768 measure late.
+- Interpreting `#TPO` as ms from the start of the audio follows the parser model; sync against the real game audio is not yet verified.
+- Gate holds are written as `04`/`05`; an unclosed gate start becomes a gate note `04`.
+
 ## Tech Stack
 - `.NET 10.0`
 - `Avalonia 12.2.1`
