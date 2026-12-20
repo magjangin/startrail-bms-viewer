@@ -151,6 +151,68 @@ public sealed class BmsExportRulesTests
         Assert.Equal("Hard (3).bms", FileNameSanitizer.MakeUniqueFileName("Hard", ".bms", used));
     }
 
+    [Fact]
+    public void Parse_GuardsNonFiniteNumbers_TokenBoundaries_AndRepeatedHoldStart()
+    {
+        const string text = """
+            #MKV::10000
+            #TPO::VAL:NaN
+            #LNE::UID:a/LID:LL
+            #ARB::SUBBPM:999/BPM:Infinity/LEN:[192,48]
+            #ARB::SUBBPM:999/BPM:120/LEN:[192,48]
+            #NOT::PTR:a/VAL:[0,1]/LNK:1
+            #NOT::PTR:a/VAL:[1,1]/LNK:1
+            #NOT::PTR:a/VAL:[2,1]/LNK:2
+            #NOT::PTR:a/VAL:[3,0]/LNK:0
+            """;
+        var chart = MikazukiParser.Parse(GameKind.Startrail, "st", "08_S", text);
+
+        Assert.Equal(120.0, chart.InitialBpm);
+        Assert.Equal(2, chart.Notes.Count);
+        Assert.False(chart.Notes[0].IsHold);
+        Assert.Equal(NoteKind.Tap, chart.Notes[0].Kind);
+        Assert.True(chart.Notes[1].IsHold);
+        Assert.All(chart.Notes, n =>
+        {
+            Assert.True(double.IsFinite(n.TimeSec));
+            Assert.True(double.IsFinite(n.MeasureBeat));
+        });
+    }
+
+    [Fact]
+    public void Export_GuardsNonFiniteValuesAndTitleNewlines()
+    {
+        var notes = new List<ParsedNote>
+        {
+            new(0.0, 0.0, double.NaN, double.NaN, 0, "LL", NoteKind.Tap),
+            new(0.0, 0.0, double.PositiveInfinity, double.PositiveInfinity, 0, "LL", NoteKind.Tap),
+            new(0.0, 0.0, 0.25, 0.25, 0, "LL", NoteKind.Tap)
+        };
+        var chart = new ParsedChart(
+            GameKind.Startrail, "st", "07\nS", double.NaN, 1.0, ["LL"], notes,
+            [new BpmEvent(0.0, 0.0, double.PositiveInfinity), new BpmEvent(0.5, 0.25, double.NaN)],
+            "raw");
+
+        var result = BmsExporter.Export(chart, "Title\r\nInjected");
+
+        Assert.Contains("#TITLE Title  Injected [07 S]" + Environment.NewLine, result.Text);
+        Assert.Contains("#BPM 120" + Environment.NewLine, result.Text);
+        Assert.DoesNotContain("NaN", result.Text);
+        Assert.DoesNotContain("Infinity", result.Text);
+        Assert.Equal(2, result.MergedNotes);
+        Assert.Single(BmsTestReader.Events(result.Text, "11"));
+    }
+
+    [Fact]
+    public void Sanitize_DoesNotSplitSurrogatePairAtMaxLength()
+    {
+        string input = new string('a', 119) + "🎵";
+        string sanitized = FileNameSanitizer.Sanitize(input);
+
+        Assert.Equal(119, sanitized.Length);
+        Assert.False(char.IsHighSurrogate(sanitized[^1]));
+    }
+
     private static ParsedChart Chart(IReadOnlyList<ParsedNote> notes) => new(
         GameKind.Startrail, "st", "07_S", 120.0, 2.0, ["LL", "RT"], notes,
         [new BpmEvent(0.0, 0.0, 120.0)], "raw");

@@ -14,6 +14,24 @@ public sealed class StartrailCoreTests
     }
 
     [Fact]
+    public void LyrebirdDecrypter_RoundTripsEncryptedPayloadIncludingBom()
+    {
+        const string plain = "#MKV::10000\n#TPO::VAL:250\n#ARB::BPM:150/LEN:[192,48]\n";
+        var reversed = plain.ToCharArray();
+        Array.Reverse(reversed);
+        string encoded = string.Join('X', reversed.Select(c => ((int)c).ToString())) + "X";
+        int pad = (8 - encoded.Length % 8) % 8;
+        encoded += new string('F', pad);
+        var chars = encoded.ToCharArray();
+        for (int i = 0; i + 8 <= chars.Length; i += 8)
+            Array.Reverse(chars, i, 8);
+        string raw = "\uFEFF" + new string(chars);
+
+        Assert.True(LyrebirdDecrypter.LooksEncrypted(raw));
+        Assert.Equal(plain, LyrebirdDecrypter.Decrypt(raw));
+    }
+
+    [Fact]
     public void ParsedChart_CountsTapAndHoldAndExportsBms()
     {
         var notes = new List<ParsedNote>

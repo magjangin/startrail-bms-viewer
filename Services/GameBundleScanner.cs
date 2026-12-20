@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text;
 using AssetsTools.NET;
 using AssetsTools.NET.Extra;
@@ -132,16 +133,20 @@ public static class GameBundleScanner
             try
             {
                 var bun = am.LoadBundleFile(file);
-                var afile = am.LoadAssetsFileFromBundle(bun, 0);
+                var afile = LoadPrimaryAssetsFile(am, bun);
+                if (afile == null) return;
                 foreach (var info in afile.file.AssetInfos)
                 {
                     var typeId = (AssetClassID)info.TypeId;
                     if (typeId == AssetClassID.TextAsset)
                     {
                         var bf = am.GetBaseField(afile, info);
-                        string name = bf["m_Name"].AsString;
-                        var bytes = bf["m_Script"].AsByteArray;
-                        if (bytes.Length < 10) continue;
+                        if (bf == null) continue;
+                        string name = bf["m_Name"].AsString ?? string.Empty;
+                        var scriptField = bf["m_Script"];
+                        if (scriptField.IsDummy) continue;
+                        var bytes = scriptField.AsByteArray;
+                        if (bytes == null || bytes.Length < 10) continue;
                         string head = Encoding.UTF8.GetString(bytes, 0, Math.Min(bytes.Length, 120));
 
                         if (head.Contains("\"allNoteData\"", StringComparison.Ordinal))
@@ -157,7 +162,8 @@ public static class GameBundleScanner
                     else if (typeId == AssetClassID.Texture2D)
                     {
                         var bf = am.GetBaseField(afile, info);
-                        string name = bf["m_Name"].AsString;
+                        if (bf == null) continue;
+                        string name = bf["m_Name"].AsString ?? string.Empty;
                         if (name.StartsWith("ArtWork_", StringComparison.OrdinalIgnoreCase))
                         {
                             string key = name["ArtWork_".Length..];
@@ -169,7 +175,8 @@ public static class GameBundleScanner
                     else if (typeId == AssetClassID.AudioClip)
                     {
                         var bf = am.GetBaseField(afile, info);
-                        string name = bf["m_Name"].AsString;
+                        if (bf == null) continue;
+                        string name = bf["m_Name"].AsString ?? string.Empty;
                         if (name.StartsWith("PCD_RHYTHM_", StringComparison.OrdinalIgnoreCase))
                         {
                             string key = name["PCD_RHYTHM_".Length..];
@@ -178,9 +185,10 @@ public static class GameBundleScanner
                     }
                 }
             }
-            catch
+            catch (Exception ex)
             {
                 // 비차트 번들 무시
+                Trace.WriteLine($"[StartrailBmsViewer] ScanGrc skipped '{file}': {ex.Message}");
             }
             finally
             {
@@ -220,28 +228,74 @@ public static class GameBundleScanner
         return name;
     }
 
+    /// <summary>
+    /// 커버와 차트 목록이 같은 번들에 있는 곡(STARTRAIL)을 한 번만 열어 함께 읽는다.
+    /// </summary>
+    public static ((int Width, int Height, byte[] Bgra)? Cover, IReadOnlyList<ChartSlot> Slots) LoadSongPreview(SongEntry song)
+    {
+        string coverBundle = song.CoverBundlePath ?? song.BundlePath;
+        if (song.Charts.Count == 0 &&
+            !string.IsNullOrWhiteSpace(song.BundlePath) &&
+            string.Equals(coverBundle, song.BundlePath, StringComparison.OrdinalIgnoreCase) &&
+            File.Exists(song.BundlePath))
+        {
+            var am = new AssetsManager();
+            try
+            {
+                var bun = am.LoadBundleFile(song.BundlePath, unpackIfPacked: true);
+                var afile = LoadPrimaryAssetsFile(am, bun);
+                if (afile == null) return (null, []);
+                var slots = ReadChartSlots(am, afile, song.BundlePath);
+                (int Width, int Height, byte[] Bgra)? cover = null;
+                try
+                {
+                    cover = ReadCoverBgra(am, bun, afile, song);
+                }
+                catch (Exception ex)
+                {
+                    Trace.WriteLine($"[StartrailBmsViewer] Cover load failed for '{song.Id}': {ex.Message}");
+                }
+                return (cover, slots);
+            }
+            finally
+            {
+                am.UnloadAll(true);
+            }
+        }
+
+        return (LoadCoverBgra(song), LoadChartSlots(song));
+    }
+
     public static IReadOnlyList<ChartSlot> LoadChartSlots(SongEntry song)
     {
         if (song.Charts.Count > 0) return song.Charts;
+        if (string.IsNullOrWhiteSpace(song.BundlePath) || !File.Exists(song.BundlePath))
+            return [];
 
-        var slots = new List<ChartSlot>();
         var am = new AssetsManager();
         try
         {
             var bun = am.LoadBundleFile(song.BundlePath);
-            var afile = am.LoadAssetsFileFromBundle(bun, 0);
-            foreach (var info in afile.file.AssetInfos)
-            {
-                if ((AssetClassID)info.TypeId != AssetClassID.TextAsset) continue;
-                var bf = am.GetBaseField(afile, info);
-                string name = bf["m_Name"].AsString;
-                if (name.StartsWith("SXGTBIN_", StringComparison.OrdinalIgnoreCase))
-                    slots.Add(new ChartSlot(name, song.BundlePath));
-            }
+            var afile = LoadPrimaryAssetsFile(am, bun);
+            return afile != null ? ReadChartSlots(am, afile, song.BundlePath) : [];
         }
         finally
         {
             am.UnloadAll(true);
+        }
+    }
+
+    private static IReadOnlyList<ChartSlot> ReadChartSlots(AssetsManager am, AssetsFileInstance afile, string bundlePath)
+    {
+        var slots = new List<ChartSlot>();
+        foreach (var info in afile.file.AssetInfos)
+        {
+            if ((AssetClassID)info.TypeId != AssetClassID.TextAsset) continue;
+            var bf = am.GetBaseField(afile, info);
+            if (bf == null) continue;
+            string name = bf["m_Name"].AsString ?? string.Empty;
+            if (name.StartsWith("SXGTBIN_", StringComparison.OrdinalIgnoreCase))
+                slots.Add(new ChartSlot(name, bundlePath));
         }
         slots.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         return slots;
@@ -250,6 +304,38 @@ public static class GameBundleScanner
     public static ParsedChart LoadChart(SongEntry song, ChartSlot slot)
     {
         return LoadStartrailChart(song, slot);
+    }
+
+    /// <summary>
+    /// 같은 번들에 들어 있는 여러 난이도 차트를 번들 한 번의 로드로 일괄 파싱한다.
+    /// </summary>
+    public static IReadOnlyList<ParsedChart> LoadCharts(SongEntry song, IReadOnlyList<ChartSlot> slots)
+    {
+        if (slots.Count == 0) return [];
+        if (slots.Count == 1) return [LoadChart(song, slots[0])];
+
+        var rawByIndex = new string?[slots.Count];
+        foreach (var group in slots.Select((slot, index) => (slot, index))
+                                   .GroupBy(x => x.slot.BundlePath, StringComparer.OrdinalIgnoreCase))
+        {
+            var wanted = new HashSet<string>(group.Select(x => x.slot.Name), StringComparer.OrdinalIgnoreCase);
+            var found = ReadTextAssets(group.Key, wanted);
+            foreach (var (slot, index) in group)
+            {
+                if (found.TryGetValue(slot.Name, out var raw))
+                    rawByIndex[index] = raw;
+            }
+        }
+
+        var charts = new List<ParsedChart>(slots.Count);
+        for (int i = 0; i < slots.Count; i++)
+        {
+            string raw = rawByIndex[i]
+                ?? throw new InvalidDataException($"STARTRAIL 차트 '{slots[i].Name}'를 찾을 수 없습니다.");
+            string plain = LyrebirdDecrypter.LooksEncrypted(raw) ? LyrebirdDecrypter.Decrypt(raw) : raw;
+            charts.Add(MikazukiParser.Parse(GameKind.Startrail, song.Id, slots[i].Name, plain));
+        }
+        return charts;
     }
 
     private static ParsedChart LoadStargazerChart(SongEntry song, ChartSlot slot) =>
@@ -268,24 +354,67 @@ public static class GameBundleScanner
 
     private static string? ReadTextAsset(string bundlePath, string assetName)
     {
+        var map = ReadTextAssets(bundlePath, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { assetName });
+        return map.GetValueOrDefault(assetName);
+    }
+
+    private static Dictionary<string, string> ReadTextAssets(string bundlePath, IReadOnlySet<string> assetNames)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var am = new AssetsManager();
         try
         {
             var bun = am.LoadBundleFile(bundlePath);
-            var afile = am.LoadAssetsFileFromBundle(bun, 0);
+            var afile = LoadPrimaryAssetsFile(am, bun);
+            if (afile == null) return result;
             foreach (var info in afile.file.AssetInfos)
             {
                 if ((AssetClassID)info.TypeId != AssetClassID.TextAsset) continue;
                 var bf = am.GetBaseField(afile, info);
-                if (string.Equals(bf["m_Name"].AsString, assetName, StringComparison.OrdinalIgnoreCase))
-                    return Encoding.UTF8.GetString(bf["m_Script"].AsByteArray);
+                if (bf == null) continue;
+                string name = bf["m_Name"].AsString ?? string.Empty;
+                if (!assetNames.Contains(name)) continue;
+                var scriptField = bf["m_Script"];
+                if (scriptField.IsDummy) continue;
+                var bytes = scriptField.AsByteArray;
+                if (bytes == null) continue;
+                result[name] = Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF');
+                if (result.Count == assetNames.Count)
+                    break;
             }
-            return null;
+            return result;
         }
         finally
         {
             am.UnloadAll(true);
         }
+    }
+
+    private static AssetsFileInstance? LoadPrimaryAssetsFile(AssetsManager am, BundleFileInstance bun)
+    {
+        var dirInfos = bun?.file?.BlockAndDirInfo?.DirectoryInfos;
+        if (dirInfos == null || dirInfos.Count == 0)
+            return null;
+
+        // 일반 번들은 0번이 직렬화 에셋 파일이지만, 리소스 파일이 앞에 오는 경우를 대비해 폴백 탐색한다.
+        for (int i = 0; i < dirInfos.Count; i++)
+        {
+            string entryName = dirInfos[i].Name ?? string.Empty;
+            if (i > 0 && (entryName.EndsWith(".resS", StringComparison.OrdinalIgnoreCase) ||
+                          entryName.EndsWith(".resource", StringComparison.OrdinalIgnoreCase)))
+                continue;
+            try
+            {
+                var inst = am.LoadAssetsFileFromBundle(bun, i, loadDeps: false);
+                if (inst?.file != null)
+                    return inst;
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"[StartrailBmsViewer] Bundle entry {i} ('{entryName}') load skipped: {ex.Message}");
+            }
+        }
+        return null;
     }
 
     public static (int Width, int Height, byte[] Bgra)? LoadCoverBgra(SongEntry song)
@@ -298,61 +427,12 @@ public static class GameBundleScanner
         try
         {
             var bun = am.LoadBundleFile(bundlePath, unpackIfPacked: true);
-            var afileInst = am.LoadAssetsFileFromBundle(bun, 0, loadDeps: false);
-            var textures = afileInst.file.GetAssetsOfType(AssetClassID.Texture2D).ToList();
-            if (textures.Count == 0) return null;
-
-            AssetTypeValueField? chosenBf = null;
-            foreach (var info in textures)
-            {
-                var bf = am.GetBaseField(afileInst, info);
-                if (bf == null) continue;
-                string name = bf["m_Name"].AsString;
-                if (!string.IsNullOrEmpty(song.CoverAssetName) &&
-                    string.Equals(name, song.CoverAssetName, StringComparison.OrdinalIgnoreCase))
-                {
-                    chosenBf = bf;
-                    break;
-                }
-                if (chosenBf == null && !string.IsNullOrEmpty(song.CoverBundlePath) && song.Game == GameKind.Startrail)
-                {
-                    chosenBf = bf;
-                }
-                if (name.Contains("jacket", StringComparison.OrdinalIgnoreCase) ||
-                    name.Contains("cover", StringComparison.OrdinalIgnoreCase) ||
-                    name.Contains(song.Id, StringComparison.OrdinalIgnoreCase))
-                {
-                    chosenBf = bf;
-                    if (string.IsNullOrEmpty(song.CoverAssetName))
-                        break;
-                }
-            }
-
-            if (chosenBf == null) return null;
-            var tex = TextureFile.ReadTextureFile(chosenBf);
-            byte[] rawTex = tex.FillPictureData(afileInst);
-            if (rawTex == null || rawTex.Length == 0 || tex.m_Width <= 0 || tex.m_Height <= 0)
-                return null;
-
-            byte[] bgra = tex.DecodeTextureRaw(rawTex, useBgra: true);
-            if (bgra == null || bgra.Length == 0)
-                return null;
-
-            int w = tex.m_Width;
-            int h = tex.m_Height;
-            byte[] flipped = new byte[bgra.Length];
-            int stride = w * 4;
-            for (int y = 0; y < h; y++)
-            {
-                int srcOffset = (h - 1 - y) * stride;
-                int dstOffset = y * stride;
-                if (srcOffset + stride <= bgra.Length && dstOffset + stride <= flipped.Length)
-                    Buffer.BlockCopy(bgra, srcOffset, flipped, dstOffset, stride);
-            }
-            return (w, h, flipped);
+            var afileInst = LoadPrimaryAssetsFile(am, bun);
+            return afileInst != null ? ReadCoverBgra(am, bun, afileInst, song) : null;
         }
-        catch
+        catch (Exception ex)
         {
+            Trace.WriteLine($"[StartrailBmsViewer] Cover load failed for '{song.Id}': {ex.Message}");
             return null;
         }
         finally
@@ -361,22 +441,101 @@ public static class GameBundleScanner
         }
     }
 
+    private static (int Width, int Height, byte[] Bgra)? ReadCoverBgra(
+        AssetsManager am, BundleFileInstance bun, AssetsFileInstance afileInst, SongEntry song)
+    {
+        var textures = afileInst.file.GetAssetsOfType(AssetClassID.Texture2D).ToList();
+        if (textures.Count == 0) return null;
+
+        AssetTypeValueField? chosenBf = null;
+        foreach (var info in textures)
+        {
+            var bf = am.GetBaseField(afileInst, info);
+            if (bf == null) continue;
+            string name = bf["m_Name"].AsString ?? string.Empty;
+            if (!string.IsNullOrEmpty(song.CoverAssetName) &&
+                string.Equals(name, song.CoverAssetName, StringComparison.OrdinalIgnoreCase))
+            {
+                chosenBf = bf;
+                break;
+            }
+            if (chosenBf == null && !string.IsNullOrEmpty(song.CoverBundlePath) && song.Game == GameKind.Startrail)
+            {
+                chosenBf = bf;
+            }
+            if (name.Contains("jacket", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains("cover", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains(song.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                chosenBf = bf;
+                if (string.IsNullOrEmpty(song.CoverAssetName))
+                    break;
+            }
+        }
+
+        if (chosenBf == null) return null;
+        var tex = TextureFile.ReadTextureFile(chosenBf);
+        if (!IsValidTextureSize(tex.m_Width, tex.m_Height))
+            return null;
+        if ((tex.pictureData == null || tex.pictureData.Length == 0) && !IsValidTextureStreamData(bun, tex))
+            return null;
+
+        byte[] rawTex = tex.FillPictureData(afileInst);
+        if (rawTex == null || rawTex.Length == 0 || rawTex.Length > MaxResourceBytes)
+            return null;
+
+        byte[] bgra = tex.DecodeTextureRaw(rawTex, useBgra: true);
+        int w = tex.m_Width;
+        int h = tex.m_Height;
+        int stride = w * 4;
+        int expectedBytes = stride * h;
+        if (bgra == null || bgra.Length < expectedBytes || bgra.Length > MaxResourceBytes)
+            return null;
+
+        byte[] flipped = new byte[expectedBytes];
+        for (int y = 0; y < h; y++)
+        {
+            int srcOffset = (h - 1 - y) * stride;
+            int dstOffset = y * stride;
+            Buffer.BlockCopy(bgra, srcOffset, flipped, dstOffset, stride);
+        }
+        return (w, h, flipped);
+    }
+
     public static (byte[] Bytes, string Ext)? ExtractAudioBytes(SongEntry song)
     {
         // 1. STARTRAIL: FMOD .bank 파일 내부 FSB5 추출
         if (!string.IsNullOrWhiteSpace(song.AudioBankPath) && File.Exists(song.AudioBankPath))
         {
-            byte[] bankBytes = File.ReadAllBytes(song.AudioBankPath);
-            int fsbIdx = bankBytes.AsSpan().IndexOf("FSB5"u8);
-            if (fsbIdx >= 0 &&
-                FsbLoader.TryLoadFsbFromByteArray(bankBytes[fsbIdx..], out var bank) &&
-                bank != null &&
-                bank.Samples.Count > 0 &&
-                bank.Samples[0].RebuildAsStandardFileFormat(out byte[]? audio, out string? ext) &&
-                audio != null &&
-                !string.IsNullOrEmpty(ext))
+            try
             {
-                return (audio, ext);
+                long length = new FileInfo(song.AudioBankPath).Length;
+                if (length is > 0 and <= MaxResourceBytes)
+                {
+                    byte[] bankBytes = File.ReadAllBytes(song.AudioBankPath);
+                    int searchFrom = 0;
+                    while (searchFrom < bankBytes.Length)
+                    {
+                        int relIdx = bankBytes.AsSpan(searchFrom).IndexOf("FSB5"u8);
+                        if (relIdx < 0) break;
+                        int fsbIdx = searchFrom + relIdx;
+                        byte[] candidate = fsbIdx == 0 ? bankBytes : bankBytes[fsbIdx..];
+                        if (FsbLoader.TryLoadFsbFromByteArray(candidate, out var bank) &&
+                            bank != null &&
+                            bank.Samples.Count > 0 &&
+                            bank.Samples[0].RebuildAsStandardFileFormat(out byte[]? audio, out string? ext) &&
+                            audio != null &&
+                            !string.IsNullOrEmpty(ext))
+                        {
+                            return (audio, ext);
+                        }
+                        searchFrom = fsbIdx + 4;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"[StartrailBmsViewer] Bank audio load failed for '{song.Id}': {ex.Message}");
             }
         }
 
@@ -389,7 +548,8 @@ public static class GameBundleScanner
         try
         {
             var bun = am.LoadBundleFile(bundlePath, unpackIfPacked: true);
-            var afileInst = am.LoadAssetsFileFromBundle(bun, 0, loadDeps: false);
+            var afileInst = LoadPrimaryAssetsFile(am, bun);
+            if (afileInst == null) return null;
             foreach (var info in afileInst.file.GetAssetsOfType(AssetClassID.AudioClip))
             {
                 var bf = am.GetBaseField(afileInst, info);
@@ -412,8 +572,9 @@ public static class GameBundleScanner
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
+            Trace.WriteLine($"[StartrailBmsViewer] AudioClip load failed for '{song.Id}': {ex.Message}");
             return null;
         }
         finally
@@ -421,6 +582,36 @@ public static class GameBundleScanner
             am.UnloadAll(true);
         }
         return null;
+    }
+
+    /// <summary>
+    /// 텍스처 해상도(BGRA8888 변환 후 크기)가 양수이고 오버플로 없이 <see cref="MaxResourceBytes"/> 이하인지 확인한다.
+    /// </summary>
+    public static bool IsValidTextureSize(int width, int height) =>
+        width > 0 && height > 0 && width <= MaxResourceBytes / 4 / height;
+
+    private static bool IsValidTextureStreamData(BundleFileInstance bunInst, TextureFile tex)
+    {
+        var sd = tex.m_StreamData;
+        if (string.IsNullOrEmpty(sd.path) || sd.size == 0)
+            return true;
+        if (sd.offset > long.MaxValue || sd.size > MaxResourceBytes || sd.size > int.MaxValue)
+            return false;
+
+        string fileName = Path.GetFileName(sd.path);
+        if (string.IsNullOrEmpty(fileName))
+            return false;
+
+        foreach (var dir in bunInst.file.BlockAndDirInfo.DirectoryInfos)
+        {
+            if (dir.Name.Equals(fileName, StringComparison.OrdinalIgnoreCase))
+            {
+                var reader = bunInst.file.DataReader;
+                long streamLength = reader.BaseStream.CanSeek ? reader.BaseStream.Length : -1;
+                return IsValidResourceSlice(dir.Offset, dir.DecompressedSize, (long)sd.offset, sd.size, streamLength);
+            }
+        }
+        return true;
     }
 
     /// <summary>
@@ -463,17 +654,21 @@ public static class GameBundleScanner
             if (!string.IsNullOrEmpty(source) && size > 0)
             {
                 string fileName = Path.GetFileName(source);
-                foreach (var dir in bunInst.file.BlockAndDirInfo.DirectoryInfos)
+                if (!string.IsNullOrEmpty(fileName))
                 {
-                    if (dir.Name.Equals(fileName, StringComparison.OrdinalIgnoreCase) ||
-                        dir.Name.EndsWith(fileName, StringComparison.OrdinalIgnoreCase))
+                    foreach (var dir in bunInst.file.BlockAndDirInfo.DirectoryInfos)
                     {
-                        var reader = bunInst.file.DataReader;
-                        long streamLength = reader.BaseStream.CanSeek ? reader.BaseStream.Length : -1;
-                        if (!IsValidResourceSlice(dir.Offset, dir.DecompressedSize, offset, size, streamLength))
-                            return null;
-                        reader.Position = dir.Offset + offset;
-                        return reader.ReadBytes((int)size);
+                        if (dir.Name.Equals(fileName, StringComparison.OrdinalIgnoreCase) ||
+                            dir.Name.EndsWith("/" + fileName, StringComparison.OrdinalIgnoreCase) ||
+                            dir.Name.EndsWith("\\" + fileName, StringComparison.OrdinalIgnoreCase))
+                        {
+                            var reader = bunInst.file.DataReader;
+                            long streamLength = reader.BaseStream.CanSeek ? reader.BaseStream.Length : -1;
+                            if (!IsValidResourceSlice(dir.Offset, dir.DecompressedSize, offset, size, streamLength))
+                                return null;
+                            reader.Position = dir.Offset + offset;
+                            return reader.ReadBytes((int)size);
+                        }
                     }
                 }
             }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace RhythmBmsViewer.Core.Parsers;
@@ -24,8 +25,9 @@ public static class LyrebirdDecrypter
     {
         if (string.IsNullOrEmpty(raw)) return string.Empty;
 
-        var noNl = raw.Replace("\r", "", StringComparison.Ordinal)
-                      .Replace("\n", "", StringComparison.Ordinal);
+        var trimmed = raw.TrimStart('\uFEFF');
+        var noNl = trimmed.Replace("\r", "", StringComparison.Ordinal)
+                          .Replace("\n", "", StringComparison.Ordinal);
 
         var boxed = BoxInvert(noNl, BoxSize).Trim('F');
         var ascii = DecodeAscii(boxed);
@@ -58,7 +60,7 @@ public static class LyrebirdDecrypter
         {
             if (i == s.Length || s[i] == 'X')
             {
-                if (i > start && int.TryParse(s.AsSpan(start, i - start), out int code) && code > 0 && code < 128)
+                if (i > start && int.TryParse(s.AsSpan(start, i - start), NumberStyles.None, CultureInfo.InvariantCulture, out int code) && code > 0 && code < 128)
                     sb.Append((char)code);
                 start = i + 1;
             }

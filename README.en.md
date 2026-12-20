@@ -32,5 +32,9 @@ A standalone bundle BMS viewer & exporter for **Sixtar Gate: STARTRAIL**.
 ## Build & Run
 ```powershell
 dotnet build StartrailBmsViewer.csproj -c Release
+dotnet test StartrailBmsViewer.Tests\StartrailBmsViewer.Tests.csproj -c Release
 dotnet run --project StartrailBmsViewer.csproj -c Release
 ```
+
+- Unit tests: 43 xUnit tests (`StartrailBmsViewer.Tests`)
+- Single-file EXE packaging: `publish.bat` (`publish\StartrailBmsViewer.exe`, `win-x64`)

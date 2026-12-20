@@ -32,5 +32,9 @@
 ## ビルドと実行
 ```powershell
 dotnet build StartrailBmsViewer.csproj -c Release
+dotnet test StartrailBmsViewer.Tests\StartrailBmsViewer.Tests.csproj -c Release
 dotnet run --project StartrailBmsViewer.csproj -c Release
 ```
+
+- ユニットテスト: xUnit 43 件 (`StartrailBmsViewer.Tests`)
+- 単一ファイル EXE パッケージ: `publish.bat` (`publish\StartrailBmsViewer.exe`, `win-x64`)

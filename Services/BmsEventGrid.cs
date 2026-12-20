@@ -17,6 +17,7 @@ public sealed class BmsEventGrid
     public const int FineTicks = 768;
     private const int FinePerBase = FineTicks / BaseTicks;
     private const double SameTimeEpsilon = 1e-9;
+    private const double MaxBeat = 1_000_000.0;
 
     private readonly record struct Slot(string Code, bool IsEnd, double Beat);
 
@@ -97,17 +98,20 @@ public sealed class BmsEventGrid
     /// <summary>기존 출력과 같은 192분할 반올림 위치(768분할 절대 칸 번호).</summary>
     private static long BasePos(double beat)
     {
-        if (beat < 0) beat = 0;
+        if (!double.IsFinite(beat) || beat <= 0) return 0;
+        if (beat > MaxBeat) beat = MaxBeat;
         long measure = (long)Math.Floor(beat);
         long tick = (long)Math.Round((beat - measure) * BaseTicks);
         return measure * FineTicks + tick * FinePerBase;
     }
 
-    private static double ExactFine(double beat) => Math.Max(0, beat) * FineTicks;
+    private static double ExactFine(double beat) => Math.Clamp(beat, 0, MaxBeat) * FineTicks;
 
     /// <summary>배치 가능한 칸을 찾는다(상태 변경 없음). 없으면 -1.</summary>
     private long Resolve(string channel, double beat, bool isEnd, long minPos)
     {
+        if (!double.IsFinite(beat) || beat >= MaxBeat)
+            return -1;
         long g = BasePos(beat);
         if (g < minPos)
         {

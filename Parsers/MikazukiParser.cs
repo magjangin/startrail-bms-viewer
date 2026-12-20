@@ -38,7 +38,8 @@ public static partial class MikazukiParser
 
             if (line.StartsWith("#TPO::VAL:", StringComparison.Ordinal))
             {
-                if (double.TryParse(line.AsSpan(10), NumberStyles.Float, CultureInfo.InvariantCulture, out double val))
+                if (double.TryParse(line.AsSpan(10), NumberStyles.Float, CultureInfo.InvariantCulture, out double val) &&
+                    double.IsFinite(val))
                     offsetSec = val / 1000.0;
             }
             else if (line.StartsWith("#LNE::", StringComparison.Ordinal))
@@ -61,7 +62,8 @@ public static partial class MikazukiParser
                 }
 
                 string bpmStr = ExtractToken(line, "BPM:");
-                if (double.TryParse(bpmStr, NumberStyles.Float, CultureInfo.InvariantCulture, out double bpm) && bpm > 0)
+                if (double.TryParse(bpmStr, NumberStyles.Float, CultureInfo.InvariantCulture, out double bpm) &&
+                    double.IsFinite(bpm) && bpm > 0)
                 {
                     if (initialBpm <= 0) initialBpm = bpm;
                     if (bpmEvents.Count == 0 || Math.Abs(bpm - currentBpm) > 0.001)
@@ -71,9 +73,9 @@ public static partial class MikazukiParser
 
                 var mLen = LenRegex().Match(line);
                 if (mLen.Success &&
-                    double.TryParse(mLen.Groups[1].Value, out double num) &&
-                    double.TryParse(mLen.Groups[2].Value, out double den) &&
-                    den > 0)
+                    double.TryParse(mLen.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out double num) &&
+                    double.TryParse(mLen.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out double den) &&
+                    double.IsFinite(num) && double.IsFinite(den) && den > 0)
                 {
                     // LEN:[192,48] -> 192/48 = 4.0박 = 1.0마디, LEN:[1028,1] 등도 4박 기준 비율로 정규화
                     double beatsIn4 = num / den;
@@ -81,7 +83,7 @@ public static partial class MikazukiParser
                     // 48분음표 기준 192/48=4.0박, 1028/1은? STARTRAIL 414 BPM에서 1028/1=4박? 확인: VAL:[8,1]..[24,1]은 8/1=8박!
                     // 즉 (num/den)이 박(quarter note) 단위면 /4.0이 마디, 단 192/48=4.0박 -> 4분음표 4개 = 1마디!
                     areaLenBeats = beatsIn4 / 4.0;
-                    if (areaLenBeats <= 0) areaLenBeats = 1.0;
+                    if (!double.IsFinite(areaLenBeats) || areaLenBeats <= 0) areaLenBeats = 1.0;
                 }
             }
             else if (line.StartsWith("#NOT::", StringComparison.Ordinal))
@@ -91,17 +93,19 @@ public static partial class MikazukiParser
 
                 var mVal = ValRegex().Match(line);
                 if (!mVal.Success) continue;
-                if (!double.TryParse(mVal.Groups[1].Value, out double beatIdx) ||
-                    !double.TryParse(mVal.Groups[2].Value, out double beatSplit) ||
-                    beatSplit <= 0)
+                if (!double.TryParse(mVal.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out double beatIdx) ||
+                    !double.TryParse(mVal.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out double beatSplit) ||
+                    !double.IsFinite(beatIdx) || !double.IsFinite(beatSplit) || beatSplit <= 0)
                     continue;
 
                 double beatInArea = (beatIdx / beatSplit) / 4.0; // 4분음표 4개 = 1.0 마디
                 double absBeat = currentBeat + beatInArea;
                 double absTime = offsetSec + currentTimeSec + (beatIdx / beatSplit) * (60.0 / currentBpm);
+                if (!double.IsFinite(absBeat) || !double.IsFinite(absTime))
+                    continue;
 
                 string lnkStr = ExtractToken(line, "LNK:");
-                int.TryParse(lnkStr, out int lnk);
+                int.TryParse(lnkStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out int lnk);
 
                 string laneName = lanes[laneIdx].Lid;
                 var kind = laneName.Contains("GATE", StringComparison.OrdinalIgnoreCase)
@@ -110,6 +114,12 @@ public static partial class MikazukiParser
 
                 if (lnk == 1)
                 {
+                    // 이전 홀드가 닫히지 않은 채 새 시작이 오면 누락 없이 단노트로 확정한다.
+                    if (activeHolds.TryGetValue(laneIdx, out var prev))
+                    {
+                        notes.Add(new ParsedNote(prev.TimeSec, prev.TimeSec, prev.Beat, prev.Beat, laneIdx, prev.LaneName,
+                            prev.Kind == NoteKind.Gate ? NoteKind.Gate : NoteKind.Tap));
+                    }
                     activeHolds[laneIdx] = (absTime, absBeat, laneName, kind);
                 }
                 else if (lnk == 2 && activeHolds.Remove(laneIdx, out var start))
@@ -158,10 +168,19 @@ public static partial class MikazukiParser
 
     private static string ExtractToken(string line, string prefix)
     {
-        int idx = line.IndexOf(prefix, StringComparison.Ordinal);
-        if (idx < 0) return string.Empty;
-        int start = idx + prefix.Length;
-        int end = line.IndexOf('/', start);
-        return end < 0 ? line[start..] : line[start..end];
+        int searchFrom = 0;
+        while (searchFrom < line.Length)
+        {
+            int idx = line.IndexOf(prefix, searchFrom, StringComparison.Ordinal);
+            if (idx < 0) return string.Empty;
+            if (idx == 0 || line[idx - 1] is ':' or '/' or ' ')
+            {
+                int start = idx + prefix.Length;
+                int end = line.IndexOf('/', start);
+                return end < 0 ? line[start..] : line[start..end];
+            }
+            searchFrom = idx + 1;
+        }
+        return string.Empty;
     }
 }
