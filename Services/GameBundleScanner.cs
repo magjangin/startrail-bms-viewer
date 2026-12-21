@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
@@ -444,11 +445,8 @@ public static class GameBundleScanner
     private static (int Width, int Height, byte[] Bgra)? ReadCoverBgra(
         AssetsManager am, BundleFileInstance bun, AssetsFileInstance afileInst, SongEntry song)
     {
-        var textures = afileInst.file.GetAssetsOfType(AssetClassID.Texture2D).ToList();
-        if (textures.Count == 0) return null;
-
         AssetTypeValueField? chosenBf = null;
-        foreach (var info in textures)
+        foreach (var info in afileInst.file.GetAssetsOfType(AssetClassID.Texture2D))
         {
             var bf = am.GetBaseField(afileInst, info);
             if (bf == null) continue;
@@ -492,6 +490,12 @@ public static class GameBundleScanner
         if (bgra == null || bgra.Length < expectedBytes || bgra.Length > MaxResourceBytes)
             return null;
 
+        if (bgra.Length == expectedBytes)
+        {
+            FlipRowsInPlace(bgra, h, stride);
+            return (w, h, bgra);
+        }
+
         byte[] flipped = new byte[expectedBytes];
         for (int y = 0; y < h; y++)
         {
@@ -500,6 +504,30 @@ public static class GameBundleScanner
             Buffer.BlockCopy(bgra, srcOffset, flipped, dstOffset, stride);
         }
         return (w, h, flipped);
+    }
+
+    private static void FlipRowsInPlace(byte[] buffer, int height, int stride)
+    {
+        if (height <= 1 || stride <= 0)
+            return;
+
+        byte[] row = ArrayPool<byte>.Shared.Rent(stride);
+        try
+        {
+            int half = height / 2;
+            for (int y = 0; y < half; y++)
+            {
+                int top = y * stride;
+                int bottom = (height - 1 - y) * stride;
+                Buffer.BlockCopy(buffer, top, row, 0, stride);
+                Buffer.BlockCopy(buffer, bottom, buffer, top, stride);
+                Buffer.BlockCopy(row, 0, buffer, bottom, stride);
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(row);
+        }
     }
 
     public static (byte[] Bytes, string Ext)? ExtractAudioBytes(SongEntry song)
@@ -604,15 +632,20 @@ public static class GameBundleScanner
 
         foreach (var dir in bunInst.file.BlockAndDirInfo.DirectoryInfos)
         {
-            if (dir.Name.Equals(fileName, StringComparison.OrdinalIgnoreCase))
+            if (MatchesDirectoryEntry(dir.Name, fileName))
             {
                 var reader = bunInst.file.DataReader;
-                long streamLength = reader.BaseStream.CanSeek ? reader.BaseStream.Length : -1;
+                long streamLength = reader.BaseStream is { CanSeek: true } s ? s.Length : -1;
                 return IsValidResourceSlice(dir.Offset, dir.DecompressedSize, (long)sd.offset, sd.size, streamLength);
             }
         }
         return true;
     }
+
+    private static bool MatchesDirectoryEntry(string dirName, string fileName) =>
+        dirName.Equals(fileName, StringComparison.OrdinalIgnoreCase) ||
+        dirName.EndsWith("/" + fileName, StringComparison.OrdinalIgnoreCase) ||
+        dirName.EndsWith("\\" + fileName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// 오디오 클립·텍스처 같은 리소스 한 개의 최대 크기. 뷰어 7종이 같은 값을 쓴다.
@@ -658,12 +691,10 @@ public static class GameBundleScanner
                 {
                     foreach (var dir in bunInst.file.BlockAndDirInfo.DirectoryInfos)
                     {
-                        if (dir.Name.Equals(fileName, StringComparison.OrdinalIgnoreCase) ||
-                            dir.Name.EndsWith("/" + fileName, StringComparison.OrdinalIgnoreCase) ||
-                            dir.Name.EndsWith("\\" + fileName, StringComparison.OrdinalIgnoreCase))
+                        if (MatchesDirectoryEntry(dir.Name, fileName))
                         {
                             var reader = bunInst.file.DataReader;
-                            long streamLength = reader.BaseStream.CanSeek ? reader.BaseStream.Length : -1;
+                            long streamLength = reader.BaseStream is { CanSeek: true } s ? s.Length : -1;
                             if (!IsValidResourceSlice(dir.Offset, dir.DecompressedSize, offset, size, streamLength))
                                 return null;
                             reader.Position = dir.Offset + offset;
@@ -675,6 +706,8 @@ public static class GameBundleScanner
         }
 
         var rawData = bf["m_AudioData"]["Array"];
-        return !rawData.IsDummy ? rawData.AsByteArray : null;
+        if (rawData.IsDummy) return null;
+        var bytes = rawData.AsByteArray;
+        return bytes != null && bytes.Length > 0 && bytes.Length <= MaxResourceBytes ? bytes : null;
     }
 }

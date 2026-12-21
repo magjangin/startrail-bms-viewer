@@ -29,6 +29,8 @@ public partial class MainWindow : Window
     private int _songLoadGeneration;
     private int _chartLoadGeneration;
     private bool _exportBusy;
+    private bool _isClosed;
+    private static readonly System.Text.UTF8Encoding Utf8NoBom = new(false);
 
     public MainWindow() : this(null)
     {
@@ -111,14 +113,14 @@ public partial class MainWindow : Window
         try
         {
             var songs = await Task.Run(() => GameBundleScanner.ScanSongs(game, root));
-            if (scanGeneration != _scanGeneration) return;
+            if (_isClosed || scanGeneration != _scanGeneration) return;
             _allSongs = songs.ToList();
             ApplyFilter();
             StatusText.Text = $"{_allSongs.Count}곡 발견";
         }
         catch (Exception ex)
         {
-            if (scanGeneration == _scanGeneration)
+            if (!_isClosed && scanGeneration == _scanGeneration)
                 StatusText.Text = $"스캔 실패: {ex.Message}";
         }
     }
@@ -158,36 +160,46 @@ public partial class MainWindow : Window
         try
         {
             var (cover, slots) = await Task.Run(() => GameBundleScanner.LoadSongPreview(song));
-            if (generation != _songLoadGeneration) return; // 그 사이 다른 곡이 선택됨
+            if (_isClosed || generation != _songLoadGeneration) return; // 그 사이 다른 곡이 선택됨
 
             if (cover is { } c)
             {
-                var wb = new WriteableBitmap(
-                    new PixelSize(c.Width, c.Height),
-                    new Vector(96, 96),
-                    PixelFormat.Bgra8888,
-                    AlphaFormat.Unpremul);
-                using (var fb = wb.Lock())
+                WriteableBitmap? wb = null;
+                try
                 {
-                    int srcStride = c.Width * 4;
-                    if (fb.RowBytes == srcStride)
+                    wb = new WriteableBitmap(
+                        new PixelSize(c.Width, c.Height),
+                        new Vector(96, 96),
+                        PixelFormat.Bgra8888,
+                        AlphaFormat.Unpremul);
+                    using (var fb = wb.Lock())
                     {
-                        Marshal.Copy(c.Bgra, 0, fb.Address, Math.Min(c.Bgra.Length, fb.RowBytes * c.Height));
-                    }
-                    else
-                    {
-                        int copyBytes = Math.Min(srcStride, fb.RowBytes);
-                        for (int y = 0; y < c.Height; y++)
+                        int srcStride = c.Width * 4;
+                        if (fb.RowBytes == srcStride)
                         {
-                            int srcOffset = y * srcStride;
-                            if (srcOffset + copyBytes > c.Bgra.Length) break;
-                            Marshal.Copy(c.Bgra, srcOffset, fb.Address + y * fb.RowBytes, copyBytes);
+                            Marshal.Copy(c.Bgra, 0, fb.Address, Math.Min(c.Bgra.Length, fb.RowBytes * c.Height));
+                        }
+                        else
+                        {
+                            int copyBytes = Math.Min(srcStride, fb.RowBytes);
+                            for (int y = 0; y < c.Height; y++)
+                            {
+                                int srcOffset = y * srcStride;
+                                if (srcOffset + copyBytes > c.Bgra.Length) break;
+                                Marshal.Copy(c.Bgra, srcOffset, fb.Address + y * fb.RowBytes, copyBytes);
+                            }
                         }
                     }
+                    ReplaceCoverBitmap(wb);
+                    CoverImage.Source = wb;
+                    NoCoverText.IsVisible = false;
                 }
-                ReplaceCoverBitmap(wb);
-                CoverImage.Source = wb;
-                NoCoverText.IsVisible = false;
+                catch
+                {
+                    if (!ReferenceEquals(_currentCoverBitmap, wb))
+                        wb?.Dispose();
+                    throw;
+                }
             }
 
             _currentSlots = slots.ToList();
@@ -197,7 +209,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            if (generation == _songLoadGeneration)
+            if (!_isClosed && generation == _songLoadGeneration)
                 StatusText.Text = $"로드 실패: {ex.Message}";
         }
     }
@@ -218,9 +230,12 @@ public partial class MainWindow : Window
 
         try
         {
-            var chart = await Task.Run(() => GameBundleScanner.LoadChart(song, slot));
-            var export = await Task.Run(() => BmsExporter.Export(chart, song.Title));
-            if (generation != _chartLoadGeneration) return; // 그 사이 다른 곡/차트가 선택됨
+            var (chart, export) = await Task.Run(() =>
+            {
+                var loaded = GameBundleScanner.LoadChart(song, slot);
+                return (loaded, BmsExporter.Export(loaded, song.Title));
+            });
+            if (_isClosed || generation != _chartLoadGeneration) return; // 그 사이 다른 곡/차트가 선택됨
             string bms = export.Text;
             _currentChart = chart;
             _currentBms = bms;
@@ -235,7 +250,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            if (generation == _chartLoadGeneration)
+            if (!_isClosed && generation == _chartLoadGeneration)
                 StatusText.Text = $"차트 파싱 실패: {ex.Message}";
         }
     }
@@ -255,16 +270,18 @@ public partial class MainWindow : Window
                 SuggestedFileName = FileNameSanitizer.Sanitize($"{chart.SongId}_{chart.ChartName}", "chart") + ".bms",
                 DefaultExtension = "bms",
             });
-            if (file == null) return;
+            if (file == null || _isClosed) return;
             await using var stream = await file.OpenWriteAsync();
             if (stream.CanSeek) stream.SetLength(0);
-            await using var writer = new StreamWriter(stream, new System.Text.UTF8Encoding(false));
+            await using var writer = new StreamWriter(stream, Utf8NoBom);
             await writer.WriteAsync(bms);
-            StatusText.Text = WithWarning($"저장됨: {file.Name}", warning);
+            if (!_isClosed)
+                StatusText.Text = WithWarning($"저장됨: {file.Name}", warning);
         }
         catch (Exception ex)
         {
-            StatusText.Text = $"저장 실패: {ex.Message}";
+            if (!_isClosed)
+                StatusText.Text = $"저장 실패: {ex.Message}";
         }
         finally
         {
@@ -280,11 +297,13 @@ public partial class MainWindow : Window
         try
         {
             await Clipboard.SetTextAsync(bms);
-            StatusText.Text = "BMS 텍스트를 클립보드에 복사했습니다.";
+            if (!_isClosed)
+                StatusText.Text = "BMS 텍스트를 클립보드에 복사했습니다.";
         }
         catch (Exception ex)
         {
-            StatusText.Text = $"복사 실패: {ex.Message}";
+            if (!_isClosed)
+                StatusText.Text = $"복사 실패: {ex.Message}";
         }
         finally
         {
@@ -307,7 +326,7 @@ public partial class MainWindow : Window
                 Title = "추출할 상위 폴더 선택",
                 AllowMultiple = false
             });
-            if (folders.Count == 0) return;
+            if (folders.Count == 0 || _isClosed) return;
             string? parentDir = folders[0].TryGetLocalPath();
             if (string.IsNullOrEmpty(parentDir)) return;
 
@@ -336,7 +355,7 @@ public partial class MainWindow : Window
                 {
                     var export = BmsExporter.Export(charts[i], song.Title);
                     string fileName = FileNameSanitizer.MakeUniqueFileName(slots[i].Name, ".bms", usedNames, "chart");
-                    File.WriteAllText(Path.Combine(outDir, fileName), export.Text, new System.Text.UTF8Encoding(false));
+                    File.WriteAllText(Path.Combine(outDir, fileName), export.Text, Utf8NoBom);
                     bmsSaved++;
                     mergedNotes += export.MergedNotes;
                     warnings.AddRange(export.Warnings);
@@ -349,13 +368,17 @@ public partial class MainWindow : Window
                 coverBmp.Save(fs, new PngBitmapEncoderOptions());
             }
 
-            StatusText.Text = WithWarning(
-                $"추출 완료: {outDir} (BMS {bmsSaved}개, 오디오 {(audioSaved ? "O" : "X")}, 커버 {(coverBmp != null ? "O" : "X")})",
-                BmsExportResult.FormatWarnings(mergedNotes, warnings));
+            if (!_isClosed)
+            {
+                StatusText.Text = WithWarning(
+                    $"추출 완료: {outDir} (BMS {bmsSaved}개, 오디오 {(audioSaved ? "O" : "X")}, 커버 {(coverBmp != null ? "O" : "X")})",
+                    BmsExportResult.FormatWarnings(mergedNotes, warnings));
+            }
         }
         catch (Exception ex)
         {
-            StatusText.Text = $"추출 실패: {ex.Message}";
+            if (!_isClosed)
+                StatusText.Text = $"추출 실패: {ex.Message}";
         }
         finally
         {
@@ -373,7 +396,8 @@ public partial class MainWindow : Window
     {
         _exportBusy = false;
         DisposeRetiredCoverBitmaps();
-        UpdateExportButtons();
+        if (!_isClosed)
+            UpdateExportButtons();
     }
 
     private void ReplaceCoverBitmap(WriteableBitmap? next)
@@ -403,9 +427,14 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _isClosed = true;
+        _scanGeneration++;
+        _songLoadGeneration++;
+        _chartLoadGeneration++;
         CoverImage.Source = null;
         ReplaceCoverBitmap(null);
-        DisposeRetiredCoverBitmaps();
+        if (!_exportBusy)
+            DisposeRetiredCoverBitmaps();
         base.OnClosed(e);
     }
 
