@@ -54,7 +54,7 @@ public sealed class BmsExportRulesTests
             new(1.0, 2.0, 0.5, 1.0, 0, "LL", NoteKind.Hold)
         };
         var result = BmsExporter.Export(Chart(notes));
-        var events = BmsTestReader.Events(result.Text, "11");
+        var events = BmsTestReader.Events(result.Text, "16");
 
         Assert.Equal(0, result.MergedNotes);
         Assert.Equal(["02", "03", "02", "03"], events.Select(e => e.Code).ToArray());
@@ -64,18 +64,15 @@ public sealed class BmsExportRulesTests
     }
 
     [Fact]
-    public void Export_ReportsSimultaneousNotesOnSameChannelInsteadOfSilentlyDropping()
+    public void Export_KeepsSimultaneousNotesAndReportsOnlyWhatDoesNotFit()
     {
-        var notes = new List<ParsedNote>
-        {
-            new(0.5, 0.5, 0.25, 0.25, 0, "LL", NoteKind.Tap),
-            new(0.5, 0.5, 0.25, 0.25, 1, "LL", NoteKind.Tap)
-        };
-        var result = BmsExporter.Export(Chart(notes));
+        ParsedNote tap = new(0.5, 0.5, 0.25, 0.25, 0, "LL", NoteKind.Tap);
+        Assert.Equal(0, BmsExporter.Export(Chart([tap, tap])).MergedNotes); // 두 번째는 1/768마디 옆 칸
 
+        var result = BmsExporter.Export(Chart([tap, tap, tap, tap]));
         Assert.Equal(1, result.MergedNotes);
         Assert.Contains("1개 노트가 겹쳐 합쳐졌습니다", result.WarningText);
-        Assert.Single(BmsTestReader.Events(result.Text, "11"));
+        Assert.Equal(3, BmsTestReader.Events(result.Text, "16").Count);
     }
 
     [Fact]
@@ -89,7 +86,7 @@ public sealed class BmsExportRulesTests
         var result = BmsExporter.Export(Chart(notes));
 
         Assert.Equal(0, result.MergedNotes);
-        var events = BmsTestReader.Events(result.Text, "11");
+        var events = BmsTestReader.Events(result.Text, "16");
         Assert.Equal(2, events.Count);
         Assert.Equal(0.002, events[1].Beat, 2);
     }
@@ -98,7 +95,7 @@ public sealed class BmsExportRulesTests
     public void Export_OutputIsUnchangedOnBaseGridWhenNothingCollides()
     {
         var notes = new List<ParsedNote> { new(0.0, 0.0, 0.25, 0.25, 0, "LL", NoteKind.Tap) };
-        Assert.Contains("#00011:00010000" + Environment.NewLine, BmsExporter.ToBms(Chart(notes)));
+        Assert.Contains("#00016:00010000" + Environment.NewLine, BmsExporter.ToBms(Chart(notes)));
     }
 
     [Fact]
@@ -106,7 +103,7 @@ public sealed class BmsExportRulesTests
     {
         const string text = """
             #MKV::10000
-            #LNE::UID:g/LID:GATE
+            #LNE::UID:g/LID:GateMarker
             #LNE::UID:h/LID:LL
             #ARB::BPM:120/LEN:[192,48]
             #NOT::PTR:g/VAL:[0,1]/LNK:1
@@ -117,15 +114,15 @@ public sealed class BmsExportRulesTests
             """;
         var chart = MikazukiParser.Parse(GameKind.Startrail, "st", "10_V", text);
 
-        var gateHold = Assert.Single(chart.Notes, n => n.LaneName == "GATE" && n.IsHold);
+        var gateHold = Assert.Single(chart.Notes, n => n.LaneName == "GateMarker" && n.IsHold);
         Assert.Equal(NoteKind.Gate, gateHold.Kind);
-        var unclosedGate = Assert.Single(chart.Notes, n => n.LaneName == "GATE" && !n.IsHold);
+        var unclosedGate = Assert.Single(chart.Notes, n => n.LaneName == "GateMarker" && !n.IsHold);
         Assert.Equal(NoteKind.Gate, unclosedGate.Kind);
         Assert.Equal(NoteKind.Hold, Assert.Single(chart.Notes, n => n.LaneName == "LL").Kind);
 
-        var gateEvents = BmsTestReader.Events(BmsExporter.ToBms(chart), "13");
+        var gateEvents = BmsTestReader.Events(BmsExporter.ToBms(chart), "18");
         Assert.Equal(["04", "05", "04"], gateEvents.Select(e => e.Code).ToArray());
-        Assert.Equal(["02", "03"], BmsTestReader.Events(BmsExporter.ToBms(chart), "11").Select(e => e.Code).ToArray());
+        Assert.Equal(["02", "03"], BmsTestReader.Events(BmsExporter.ToBms(chart), "16").Select(e => e.Code).ToArray());
     }
 
     [Theory]
@@ -200,7 +197,7 @@ public sealed class BmsExportRulesTests
         Assert.DoesNotContain("NaN", result.Text);
         Assert.DoesNotContain("Infinity", result.Text);
         Assert.Equal(2, result.MergedNotes);
-        Assert.Single(BmsTestReader.Events(result.Text, "11"));
+        Assert.Single(BmsTestReader.Events(result.Text, "16"));
     }
 
     [Fact]

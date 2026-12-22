@@ -9,12 +9,12 @@ A standalone bundle BMS viewer & exporter for **Sixtar Gate: STARTRAIL**.
 ## Features
 - Parses `SXGTBIN_*` in `aa\StandaloneWindows64\*_assets_all_*.bundle` with `LyrebirdDecrypter` + `MikazukiParser`
 - Extracts `<songID>_jacket` cover art (`16:9` rectangle) and `<songID>.bank` audio (FSB5 Vorbis `.ogg`)
-- Generates `.bms` in the `#BMSEDITER_PROFILE startrail` format (channels `11, 12, 13, 14, 15, 18`, holds `02`/`03`, gates `04`/`05`)
+- Generates `.bms` in the `#BMSEDITER_PROFILE startrail` format (channels `16` LL, `11` L, `12` R, `13` RR, `14` LT, `15` RT, `18` GATE, holds `02`/`03`, gate open/close `04`/`05`). These are the lanes the sxtg2 mod reads, so a chart loaded back lands on its original keys. Bar lines and effect markers are not notes and are not exported.
 
 ## BMS Output Rules
 - Channels and keysound codes follow the `#BMSEDITER_PROFILE` format above.
 - Audio offset: measure 0 starts `#TPO::VAL` ms into the audio, so `-TPO` is written. `#BMSEDITER_OFFSET <ms>` is written right below `#BMSEDITER_PROFILE` in `0.####` format and omitted when 0 (editor rule: chart time = audio time + ms/1000, limited to ±60000 ms).
-- Collisions: events that land on the same channel and slot (192 per measure) are never overwritten. A hold end wins and the following hold start/note is moved 1/768 measure later; distinct times that round to the same slot are placed at their own 1/768 position. Truly simultaneous notes that still cannot be placed are merged, and the status bar shows a "N notes overlapped and were merged" warning.
+- Collisions: events that land on the same channel and slot (192 per measure) are never overwritten. A hold end wins and the following hold start/note is moved 1/768 measure later; distinct times that round to the same slot are placed at their own 1/768 position. Simultaneous notes are kept by moving one to a free slot 1/768 measure away. Only when the neighboring slots are also taken are they merged, and the status bar shows a "N notes overlapped and were merged" warning.
 - BPM table: BPM values are rounded to the printed precision (3 decimals) and registered once in `#BPM01-FF`; beyond 255 distinct values the remaining changes cannot be written and a warning is shown.
 - File names: Windows-invalid characters in bundle/asset names (`<>:"/\|?*`, control characters) become `_`, trailing dots/spaces are removed, reserved names (`CON`, `PRN`, `AUX`, `NUL`, `COM1-9`, `LPT1-9`) get a `_` prefix, and duplicates within one folder export become `name (2).bms`.
 

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using RhythmBmsViewer.Core.Models;
+using RhythmBmsViewer.Core.Parsers;
 
 namespace RhythmBmsViewer.Core.Services;
 
@@ -123,17 +124,26 @@ public static class BmsExporter
             grid.PlaceTap(beat + beatShift, "08", bpmIds[bpm]);
         int bpmCollisions = grid.MergedCount;
 
+        var gates = new List<ParsedNote>();
+        int unknownLaneNotes = 0;
         foreach (var note in chart.Notes)
         {
-            if (!TryMapChannel(chart.Game, note, out string channel))
+            if (chart.Game == GameKind.Startrail && note.Kind == NoteKind.Gate)
+            {
+                gates.Add(note); // 건반 노트를 모두 놓은 뒤 빈 채널에 배치
                 continue;
+            }
+            if (!TryMapChannel(chart.Game, note, out string channel))
+            {
+                unknownLaneNotes++;
+                continue;
+            }
 
             if (note.IsHold)
             {
                 (string startCode, string endCode) = chart.Game switch
                 {
                     GameKind.Grc => ("02", "19"),
-                    GameKind.Startrail when note.Kind == NoteKind.Gate => ("04", "05"),
                     _ => ("02", "03")
                 };
                 grid.PlaceHold(note.MeasureBeat + beatShift, note.EndMeasureBeat + beatShift, channel, startCode, endCode);
@@ -143,12 +153,35 @@ public static class BmsExporter
                 string tapCode = chart.Game switch
                 {
                     GameKind.Grc when note.Kind == NoteKind.Flick => "03",
-                    GameKind.Startrail when note.Kind == NoteKind.Gate => "04",
                     _ => "01"
                 };
                 grid.PlaceTap(note.MeasureBeat + beatShift, channel, tapCode);
             }
         }
+
+        // 게이트 열림/닫힘: 모드는 채널을 가리지 않으므로, 건반 노트와 겹치지 않는 채널을 골라 양쪽 다 제자리에 둔다
+        // (앞 게이트가 닫히는 순간 다음 게이트가 열리면 같은 채널에 두어 닫힘 → 열림 순서를 지킨다)
+        double lastGateEnd = double.NaN;
+        string lastGateChannel = StartrailLane.GateChannels[0];
+        foreach (var gate in gates)
+        {
+            double start = gate.MeasureBeat + beatShift;
+            double end = gate.EndMeasureBeat + beatShift;
+            string channel = Math.Abs(start - lastGateEnd) < 1.0 / BmsEventGrid.BaseTicks
+                ? lastGateChannel
+                : StartrailLane.GateChannels.FirstOrDefault(
+                    ch => grid.IsVacant(start, ch) && (!gate.IsHold || grid.IsVacant(end, ch)),
+                    StartrailLane.GateChannels[0]);
+            lastGateEnd = gate.IsHold ? end : double.NaN;
+            lastGateChannel = channel;
+            if (gate.IsHold)
+                grid.PlaceHold(start, end, channel, "04", "05");
+            else
+                grid.PlaceTap(start, channel, "04");
+        }
+
+        if (unknownLaneNotes > 0)
+            warnings.Add($"알 수 없는 레인의 노트 {unknownLaneNotes}개를 출력하지 않았습니다");
 
         grid.AppendLines(sb);
 
@@ -221,21 +254,8 @@ public static class BmsExporter
                 return true;
 
             case GameKind.Startrail:
-                if (name.Contains("GateMarker", StringComparison.OrdinalIgnoreCase))
-                {
-                    channel = "";
-                    return false;
-                }
-                if (name.Contains("LL", StringComparison.OrdinalIgnoreCase)) { channel = "11"; return true; }
-                if (name.Contains("LT", StringComparison.OrdinalIgnoreCase)) { channel = "12"; return true; }
-                if (name.Contains("_L", StringComparison.OrdinalIgnoreCase)) { channel = "12"; return true; }
-                if (name.Contains("GATE", StringComparison.OrdinalIgnoreCase)) { channel = "13"; return true; }
-                if (name.Contains("RT", StringComparison.OrdinalIgnoreCase)) { channel = "14"; return true; }
-                if (name.Contains("_RR", StringComparison.OrdinalIgnoreCase)) { channel = "18"; return true; }
-                if (name.Contains("_R", StringComparison.OrdinalIgnoreCase)) { channel = "15"; return true; }
-                string[] stChannels = ["16", "11", "12", "13", "14", "15", "18"];
-                channel = stChannels[Math.Clamp(note.LaneIndex, 0, stChannels.Length - 1)];
-                return true;
+                channel = StartrailLane.KeyChannel(name) ?? "";
+                return channel.Length > 0;
 
             case GameKind.Grc:
                 // GRC2 규격: 왼쪽 3레인(16, 11, 12) / 오른쪽 3레인(14, 15, 18) — 13번 미사용

@@ -30,6 +30,7 @@ public static partial class MikazukiParser
         var bpmEvents = new List<BpmEvent>();
         var notes = new List<ParsedNote>();
         var activeHolds = new Dictionary<int, (double TimeSec, double Beat, string LaneName, NoteKind Kind)>();
+        double decorationEndSec = 0.0;
 
         foreach (var rawLine in text.Split('\n'))
         {
@@ -47,7 +48,6 @@ public static partial class MikazukiParser
                 string uid = ExtractToken(line, "UID:");
                 string lid = ExtractToken(line, "LID:");
                 if (string.IsNullOrEmpty(uid)) continue;
-                // GateMarker는 장식/오프너이므로 기본 노트 레인 목록에서 후순위 또는 별도 표시
                 int idx = lanes.Count;
                 lanes.Add((uid, string.IsNullOrEmpty(lid) ? uid : lid));
                 laneIndexByUid[uid] = idx;
@@ -108,7 +108,14 @@ public static partial class MikazukiParser
                 int.TryParse(lnkStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out int lnk);
 
                 string laneName = lanes[laneIdx].Lid;
-                var kind = laneName.Contains("GATE", StringComparison.OrdinalIgnoreCase)
+                var role = StartrailLane.RoleOf(laneName);
+                if (role == StartrailLaneRole.Decoration)
+                {
+                    // 마디선·연출 마커는 노트가 아니다. 곡 길이를 잴 때만 쓴다.
+                    decorationEndSec = Math.Max(decorationEndSec, absTime);
+                    continue;
+                }
+                var kind = role == StartrailLaneRole.GateOpen
                     ? NoteKind.Gate
                     : (lnk > 0 ? NoteKind.Hold : NoteKind.Tap);
 
@@ -146,8 +153,8 @@ public static partial class MikazukiParser
             notes.Add(new ParsedNote(start.TimeSec, start.TimeSec, start.Beat, start.Beat, laneIdx, start.LaneName,
                 start.Kind == NoteKind.Gate ? NoteKind.Gate : NoteKind.Tap));
 
-        notes.Sort((a, b) => a.TimeSec.CompareTo(b.TimeSec));
-        double duration = notes.Count > 0 ? notes.Max(n => n.EndTimeSec) : currentTimeSec;
+        notes = notes.OrderBy(n => n.TimeSec).ToList(); // 같은 시각이면 채보에 적힌 순서를 지킨다 (List.Sort는 뒤섞는다)
+        double duration = notes.Count > 0 ? Math.Max(notes.Max(n => n.EndTimeSec), decorationEndSec) : currentTimeSec;
         if (initialBpm <= 0) initialBpm = 120.0;
 
         var laneNames = lanes.Select(l => l.Lid).ToList();
