@@ -333,8 +333,7 @@ public static class GameBundleScanner
         {
             string raw = rawByIndex[i]
                 ?? throw new InvalidDataException($"STARTRAIL 차트 '{slots[i].Name}'를 찾을 수 없습니다.");
-            string plain = LyrebirdDecrypter.LooksEncrypted(raw) ? LyrebirdDecrypter.Decrypt(raw) : raw;
-            charts.Add(MikazukiParser.Parse(GameKind.Startrail, song.Id, slots[i].Name, plain));
+            charts.Add(MikazukiParser.Parse(GameKind.Startrail, song.Id, slots[i].Name, ToPlainChart(song, raw)));
         }
         return charts;
     }
@@ -346,8 +345,26 @@ public static class GameBundleScanner
     {
         string raw = ReadTextAsset(slot.BundlePath, slot.Name)
             ?? throw new InvalidDataException($"STARTRAIL 차트 '{slot.Name}'를 찾을 수 없습니다.");
-        string plain = LyrebirdDecrypter.LooksEncrypted(raw) ? LyrebirdDecrypter.Decrypt(raw) : raw;
-        return MikazukiParser.Parse(GameKind.Startrail, song.Id, slot.Name, plain);
+        return MikazukiParser.Parse(GameKind.Startrail, song.Id, slot.Name, ToPlainChart(song, raw));
+    }
+
+    /// <summary>복호화하고, BPM 구간이 깨진 채보면 같은 곡 다른 난이도의 구간을 빌린다.</summary>
+    private static string ToPlainChart(SongEntry song, string raw)
+    {
+        string plain = Decode(raw);
+        if (!MikazukiParser.HasBrokenTempo(plain))
+            return plain;
+
+        foreach (var group in LoadChartSlots(song).GroupBy(s => s.BundlePath, StringComparer.OrdinalIgnoreCase))
+        {
+            var names = new HashSet<string>(group.Select(s => s.Name), StringComparer.OrdinalIgnoreCase);
+            var sibling = ReadTextAssets(group.Key, names).Values.Select(Decode).FirstOrDefault(t => !MikazukiParser.HasBrokenTempo(t));
+            if (sibling != null)
+                return MikazukiParser.BorrowTempo(plain, sibling);
+        }
+        return plain;
+
+        static string Decode(string text) => LyrebirdDecrypter.LooksEncrypted(text) ? LyrebirdDecrypter.Decrypt(text) : text;
     }
 
     private static ParsedChart LoadGrcChart(SongEntry song, ChartSlot slot) =>
