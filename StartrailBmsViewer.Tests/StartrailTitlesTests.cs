@@ -36,4 +36,16 @@ public sealed class StartrailTitlesTests
         Assert.Equal("그냥", titles["plain"].Title);
         Assert.Equal(3, titles.Count);
     }
+
+    [Fact]
+    public void ChartLevels_UsesNumberedStandardCharts()
+    {
+        var levels = StartrailTitles.ChartLevels("""
+            {"m_InternalIds":["Assets/Tracks/nova/SXGTBIN_13.txt","Assets/Tracks/nova/SXGTBIN_03.txt","Assets/Tracks/nova/SXGTBIN_03_L.txt",
+            "Assets/Tracks/nova/SXGTBIN_starlight.txt","Assets/Tracks/nova/SXGTBIN_10.txt","Assets/Tracks/comet/SXGTBIN_mystic1.txt"]}
+            """);
+
+        Assert.Equal("3 / 10 / 13", Assert.Single(levels).Value);
+        Assert.Equal("3 / 10 / 13", levels["NOVA"]);
+    }
 }

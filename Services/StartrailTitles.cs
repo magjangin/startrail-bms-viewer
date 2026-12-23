@@ -14,7 +14,7 @@ public sealed record SongTitle(string Title, string? Artist, string? Level);
 /// <item><c>resources.assets</c>의 <c>SXGT_TextAsset - Data_Track</c>: 정식 곡 표. 나중에 더해진 곡은 없다.</item>
 /// <item><c>sharedassets0.assets</c>의 <c>LocalizeText - Item_Tracks</c>: 곡 아이콘 이름("제목 아이콘 A"). 위 표에 없는 곡의 제목만 얻는다.</item>
 /// </list>
-/// 두 곳 모두에 없는 곡은 곡 ID를 그대로 보여 준다.
+/// 두 곳 모두에 없는 곡은 곡 ID를 그대로 보여 준다. 나중에 더해진 곡의 작곡가는 게임 폴더에 없고, 난이도는 채보 이름에서 얻는다.
 /// </summary>
 public static partial class StartrailTitles
 {
@@ -66,6 +66,31 @@ public static partial class StartrailTitles
             if (title.Length > 0) result.TryAdd(row[0][..^"_icon_0".Length], new SongTitle(title, null, null));
         }
     }
+
+    /// <summary>Addressables 목차(<c>aa/catalog.json</c>)에 적힌 채보 이름으로 곡마다의 난이도를 얻는다. 번들을 하나도 열지 않는다.</summary>
+    public static IReadOnlyDictionary<string, string> LoadChartLevels(string catalogPath)
+    {
+        try
+        {
+            if (File.Exists(catalogPath)) return ChartLevels(File.ReadAllText(catalogPath));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Trace.WriteLine($"[StartrailBmsViewer] 목차를 읽지 못했습니다: {ex.Message}"); // 난이도 없이 보여 준다.
+        }
+        return new Dictionary<string, string>();
+    }
+
+    /// <summary>
+    /// <c>SXGTBIN_03</c>의 번호가 기본 난이도다. 정식 표가 있는 182곡 중 179곡에서 표와 같았다.
+    /// <c>starlight</c>처럼 번호가 없는 특별 채보의 난이도는 알 수 없어 뺀다.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> ChartLevels(string catalog) => NumberedChart().Matches(catalog)
+        .GroupBy(m => m.Groups[1].Value, m => int.Parse(m.Groups[2].Value), StringComparer.OrdinalIgnoreCase)
+        .ToDictionary(g => g.Key, g => string.Join(" / ", g.Distinct().Order()), StringComparer.OrdinalIgnoreCase);
+
+    [GeneratedRegex("Assets/Tracks/([^/\"]+)/SXGTBIN_([0-9]{1,3})\\.")]
+    private static partial Regex NumberedChart();
 
     [GeneratedRegex(@"\s*아이콘(\s+[A-Z])?\s*$")]
     private static partial Regex IconSuffix();

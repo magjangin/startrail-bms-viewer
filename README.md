@@ -39,5 +39,5 @@ dotnet test StartrailBmsViewer.Tests\StartrailBmsViewer.Tests.csproj -c Release
 dotnet run --project StartrailBmsViewer.csproj -c Release
 ```
 
-- 단위 테스트: xUnit 77개 (`StartrailBmsViewer.Tests`)
+- 단위 테스트: xUnit 78개 (`StartrailBmsViewer.Tests`)
 - 단일 파일 EXE 패키징: `publish.bat` (`publish\StartrailBmsViewer.exe`, `win-x64`)

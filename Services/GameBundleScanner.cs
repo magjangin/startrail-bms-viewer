@@ -91,6 +91,7 @@ public static class GameBundleScanner
         if (!Directory.Exists(aaDir)) return [];
 
         var titles = StartrailTitles.Load(Path.Combine(gameRoot, "Sixtar Gate STARTRAIL_Data"));
+        var chartLevels = StartrailTitles.LoadChartLevels(Path.Combine(saDir, "aa", "catalog.json"));
         // 게임이 곡 고르는 화면에 쓰는 정사각 썸네일. 곡 번들의 자켓(16:9, 곡당 수십 MB)을 열지 않아도 된다.
         string? thumbnails = Directory.GetFiles(aaDir, "thumbnail_assets_all_*.bundle").FirstOrDefault();
 
@@ -122,7 +123,7 @@ public static class GameBundleScanner
             {
                 GameTitle = title?.Title,
                 Artist = title?.Artist,
-                Level = title?.Level,
+                Level = title?.Level ?? chartLevels.GetValueOrDefault(songId),
                 Jacket = thumbnails != null ? new JacketRef(thumbnails, "#THUMB_" + songId) : new JacketRef(file, songId + "_jacket"),
             });
         }

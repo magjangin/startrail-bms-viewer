@@ -14,7 +14,7 @@ dotnet build "H:\source\repos\startrail-bms-viewer\StartrailBmsViewer.csproj" -c
 dotnet test "H:\source\repos\startrail-bms-viewer\StartrailBmsViewer.Tests\StartrailBmsViewer.Tests.csproj" -c Release
 dotnet run --project "H:\source\repos\startrail-bms-viewer\StartrailBmsViewer.csproj" -c Release
 ```
-- 단위 테스트: xUnit 77개 (`StartrailBmsViewer.Tests`: `StartrailCoreTests`, `StartrailLaneTests`, `BmsExportRulesTests`, `ResourceGuardTests`).
+- 단위 테스트: xUnit 78개 (`StartrailBmsViewer.Tests`: `StartrailCoreTests`, `StartrailLaneTests`, `BmsExportRulesTests`, `ResourceGuardTests`).
 
 ## 레인 배정의 근거 (2026-12-22)
 
@@ -49,7 +49,7 @@ dotnet run --project "H:\source\repos\startrail-bms-viewer\StartrailBmsViewer.cs
 
 - 왼쪽 목록은 리듬게임 곡 목록처럼 **맨 왼쪽에 자켓**이 온다. 자켓을 빼거나 글자만 있는 목록으로 되돌리지 말 것(사용자 요청).
 - 자켓 출처: `thumbnail_assets_all_*.bundle`의 `THUMB_<곡ID>`(256×256). 상세 화면의 16:9 커버와 다른 그림이다. 265곡 중 `waccamedley`만 썸네일이 없다.
-- 제목 출처: `resources.assets`의 `SXGT_TextAsset - Data_Track`(정식 곡 표)과 `sharedassets0.assets`의 `LocalizeText - Item_Tracks`(곡 아이콘 이름). 둘 다 Lyrebird로 잠겨 있고 `LyrebirdDecrypter.DecryptUnicode`로 푼다. 두 곳에 모두 없는 약 40곡은 곡 ID로 보여 준다.
+- 제목 출처: `resources.assets`의 `SXGT_TextAsset - Data_Track`(정식 곡 표)과 `sharedassets0.assets`의 `LocalizeText - Item_Tracks`(곡 아이콘 이름). 둘 다 Lyrebird로 잠겨 있고 `LyrebirdDecrypter.DecryptUnicode`로 푼다. 두 곳에 모두 없는 약 40곡은 곡 ID로 보여 준다. 정식 표에 없는 83곡의 작곡가는 게임 폴더에 없다(잠긴 글 자료를 모두 풀어 확인, 2026-12-23). 난이도는 `aa\catalog.json`에 적힌 채보 이름(`SXGTBIN_03` → 3)에서 얻는다. 정식 표가 있는 182곡 중 179곡에서 표와 같았고, `starlight`·`mystic`처럼 번호가 없는 채보는 뺀다.
 - 채보가 없는 번들 12개(공용 그림·썸네일 묶음 등)는 곡이 아니므로 목록에서 뺐다(277줄 → 265곡).
 - 화면에 보이는 제목·아티스트는 목록과 상세 제목에만 쓴다. BMS의 `#TITLE`과 추출 폴더 이름은 전과 같다.
 - `Jackets/`와 `Styles/SongList.axaml`은 BMS 뷰어 8곳이 함께 쓰는 같은 파일이다. **한 곳만 고치지 말 것.** 게임마다 다른 것은 자켓 위치(`JacketRef`)와 제목을 정하는 부분뿐이다.
