@@ -14,7 +14,7 @@ dotnet build "H:\source\repos\startrail-bms-viewer\StartrailBmsViewer.csproj" -c
 dotnet test "H:\source\repos\startrail-bms-viewer\StartrailBmsViewer.Tests\StartrailBmsViewer.Tests.csproj" -c Release
 dotnet run --project "H:\source\repos\startrail-bms-viewer\StartrailBmsViewer.csproj" -c Release
 ```
-- 단위 테스트: xUnit 78개 (`StartrailBmsViewer.Tests`: `StartrailCoreTests`, `StartrailLaneTests`, `BmsExportRulesTests`, `ResourceGuardTests`).
+- 단위 테스트: xUnit 83개 (`StartrailBmsViewer.Tests`: `StartrailCoreTests`, `StartrailLaneTests`, `BmsExportRulesTests`, `ResourceGuardTests`).
 
 ## 레인 배정의 근거 (2026-12-22)
 
@@ -35,6 +35,14 @@ dotnet run --project "H:\source\repos\startrail-bms-viewer\StartrailBmsViewer.cs
 - `sense` `SXGTBIN_17_L`과 `alicein` `SXGTBIN_16`은 `LEN`이 0과 음수로 깨져 있어 게임 규칙대로 해도 음악과 맞지 않는다. 같은 곡 다른 난이도의 `#ARB`를 빌리면 노트가 100% 겹치므로 그렇게 읽는다(`MikazukiParser.BorrowTempo`). **이 두 곡은 다시 뽑아야 한다.** 다른 채보는 곡 끝의 쓸모없는 BPM 줄만 사라지고 노트는 그대로다.
 - STARGAZER 채보 168개에는 이런 경우가 없어 STARGAZER 뷰어는 고치지 않았다.
 - Rust판 `startrail-bms-viewer-rs`와 전 채보 출력이 같아야 한다(2,247개 중 2,245개 동일, 나머지 둘은 칸 반올림 2ms 이내).
+
+## 노트를 놓는 격자 (2026-12-23)
+
+- 노트와 BPM 변경은 한 마디 **768분할**에 반올림해 놓고, 줄 길이는 최대공약수로 줄인다(`Services/BmsEventGrid.cs`의 `BasePos`). Rust판 `fine_tick`와 같은 규칙이며, 두 판을 함께 고친다.
+- 예전에는 192분할에 먼저 반올림하고 칸이 겹칠 때만 768분할을 썼다. 그래서 5·7연음처럼 격자 밖에 놓인 노트가 최대 1/384마디(BPM 120에서 5.2ms) 어긋났다. **192분할로 되돌리지 말 것.**
+- 전체 2,247개 채보를 sxtg2 파서로 다시 읽은 비교: 못 찾은 노트 4 → 0개(최대 0.96ms). 거의 모든 채보가 원래 192분할에 맞아 다시 뽑지 않아도 된다.
+- 두 판 비교(2026-12-23): 2,247개 채보 중 2,245개가 두 판에서 완전히 같고, 둘은 이웃 칸 하나 차이다.
+- 테스트: `BmsEventGridPlacementTests` 포함 xUnit 83개 통과.
 
 ## 화면 모양 (2026-12-23)
 
