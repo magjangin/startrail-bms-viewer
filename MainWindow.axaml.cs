@@ -349,7 +349,6 @@ public partial class MainWindow : Window
             StatusText.Text = $"{song.Title} 추출 중 (ogg + 커버 + BMS)...";
 
             string outDir = Path.Combine(parentDir, FileNameSanitizer.Sanitize(song.Id, "song"));
-            Directory.CreateDirectory(outDir);
 
             int bmsSaved = 0;
             int mergedNotes = 0;
@@ -357,6 +356,7 @@ public partial class MainWindow : Window
             bool audioSaved = false;
             await Task.Run(() =>
             {
+                Directory.CreateDirectory(outDir);
                 var audio = GameBundleScanner.ExtractAudioBytes(song);
                 if (audio is { } a)
                 {
@@ -378,18 +378,17 @@ public partial class MainWindow : Window
                 }
             });
 
+            if (_isClosed) return;
+
             if (coverBmp != null)
             {
                 await using var fs = File.Create(Path.Combine(outDir, "cover.png"));
                 coverBmp.Save(fs, new PngBitmapEncoderOptions());
             }
 
-            if (!_isClosed)
-            {
-                StatusText.Text = WithWarning(
-                    $"추출 완료: {outDir} (BMS {bmsSaved}개, 오디오 {(audioSaved ? "O" : "X")}, 커버 {(coverBmp != null ? "O" : "X")})",
-                    BmsExportResult.FormatWarnings(mergedNotes, warnings));
-            }
+            StatusText.Text = WithWarning(
+                $"추출 완료: {outDir} (BMS {bmsSaved}개, 오디오 {(audioSaved ? "O" : "X")}, 커버 {(coverBmp != null ? "O" : "X")})",
+                BmsExportResult.FormatWarnings(mergedNotes, warnings));
         }
         catch (Exception ex)
         {

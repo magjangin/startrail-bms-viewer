@@ -215,7 +215,11 @@ public static class BmsExporter
             return null;
         }
 
-        double initialBpm = double.IsFinite(chart.InitialBpm) && chart.InitialBpm > 0 ? Math.Round(chart.InitialBpm, 3) : 120.0;
+        if (!double.IsFinite(anchorBeat) || !double.IsFinite(anchorTimeSec))
+            return null;
+
+        double roundedInitial = Math.Round(chart.InitialBpm, 3);
+        double initialBpm = double.IsFinite(roundedInitial) && roundedInitial > 0 ? roundedInitial : 120.0;
         double chartSec = ChartSecondsAt(initialBpm, emittedBpmChanges, anchorBeat + beatShift, beatShift);
         return (chartSec - anchorTimeSec) * 1000.0;
     }

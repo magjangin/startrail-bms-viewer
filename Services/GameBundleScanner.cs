@@ -264,7 +264,8 @@ public static class GameBundleScanner
             var am = new AssetsManager();
             try
             {
-                var bun = am.LoadBundleFile(song.BundlePath, unpackIfPacked: true);
+                using var fs = File.OpenRead(song.BundlePath);
+                var bun = am.LoadBundleFile(fs, song.BundlePath, unpackIfPacked: true);
                 var afile = LoadPrimaryAssetsFile(am, bun);
                 if (afile == null) return (null, []);
                 var slots = ReadChartSlots(am, afile, song.BundlePath);
@@ -297,7 +298,8 @@ public static class GameBundleScanner
         var am = new AssetsManager();
         try
         {
-            var bun = am.LoadBundleFile(song.BundlePath);
+            using var fs = File.OpenRead(song.BundlePath);
+            var bun = am.LoadBundleFile(fs, song.BundlePath, unpackIfPacked: false);
             var afile = LoadPrimaryAssetsFile(am, bun);
             return afile != null ? ReadChartSlots(am, afile, song.BundlePath) : [];
         }
@@ -403,7 +405,8 @@ public static class GameBundleScanner
         var am = new AssetsManager();
         try
         {
-            var bun = am.LoadBundleFile(bundlePath);
+            using var fs = File.OpenRead(bundlePath);
+            var bun = am.LoadBundleFile(fs, bundlePath, unpackIfPacked: false);
             var afile = LoadPrimaryAssetsFile(am, bun);
             if (afile == null) return result;
             foreach (var info in afile.file.AssetInfos)
@@ -465,7 +468,8 @@ public static class GameBundleScanner
         var am = new AssetsManager();
         try
         {
-            var bun = am.LoadBundleFile(bundlePath, unpackIfPacked: true);
+            using var fs = File.OpenRead(bundlePath);
+            var bun = am.LoadBundleFile(fs, bundlePath, unpackIfPacked: true);
             var afileInst = LoadPrimaryAssetsFile(am, bun);
             return afileInst != null ? ReadCoverBgra(am, bun, afileInst, song) : null;
         }
@@ -613,7 +617,8 @@ public static class GameBundleScanner
         var am = new AssetsManager();
         try
         {
-            var bun = am.LoadBundleFile(bundlePath, unpackIfPacked: true);
+            using var fs = File.OpenRead(bundlePath);
+            var bun = am.LoadBundleFile(fs, bundlePath, unpackIfPacked: true);
             var afileInst = LoadPrimaryAssetsFile(am, bun);
             if (afileInst == null) return null;
             foreach (var info in afileInst.file.GetAssetsOfType(AssetClassID.AudioClip))
@@ -704,6 +709,8 @@ public static class GameBundleScanner
             return false;
         if (offset > dirSize || size > dirSize - offset)
             return false;
+        if (dirOffset > long.MaxValue - offset)
+            return false;
         if (streamLength >= 0)
         {
             if (dirOffset > streamLength || offset > streamLength - dirOffset)
@@ -736,7 +743,8 @@ public static class GameBundleScanner
                             if (!IsValidResourceSlice(dir.Offset, dir.DecompressedSize, offset, size, streamLength))
                                 return null;
                             reader.Position = dir.Offset + offset;
-                            return reader.ReadBytes((int)size);
+                            byte[] data = reader.ReadBytes((int)size);
+                            return data.Length == (int)size ? data : null;
                         }
                     }
                 }
