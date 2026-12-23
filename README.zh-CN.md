@@ -11,6 +11,10 @@
 - 提取 `<曲目ID>_jacket`（`16:9` 长方形）封面图和 `<曲目ID>.bank`（FSB5 Vorbis `.ogg`）音频
 - 按 `#BMSEDITER_PROFILE startrail`（通道 `16` LL、`11` L、`12` R、`13` RR、`14` LT、`15` RT、`18` GATE，长按 `02`/`03`，门开/关 `04`/`05`）格式生成 `.bms`。与 sxtg2 模组读取的轨道一致，重新载入后会落在原来的按键上。小节线和演出标记不是音符，不会导出。
 
+## 使用提示
+- 用 **폴더 찾기…**（浏览）选择游戏文件夹，或直接把文件夹拖到窗口上。
+- 快捷键：`Ctrl+F` 搜索，`Ctrl+E` 整个文件夹导出，`Ctrl+S` 导出 `.bms`，`F5` 重新扫描
+
 ## BMS 输出规则
 - 通道和键音代码遵循上述 `#BMSEDITER_PROFILE` 格式。
 - 音频偏移: 第 0 小节从音频的 `#TPO::VAL`（ms）处开始，因此写入 `-TPO`。`#BMSEDITER_OFFSET <ms>` 以 `0.####` 格式写在 `#BMSEDITER_PROFILE` 正下方，为 0 时省略（编辑器规则: 谱面时间 = 音频时间 + ms/1000，限制 ±60000ms）。
@@ -25,7 +29,7 @@
 
 ## 技术栈
 - `.NET 10.0`
-- `Avalonia 12.2.1`
+- `Avalonia 12.2.2`
 - `AssetsTools.NET 3.0.2`
 - `Fmod5Sharp 3.0.1`
 

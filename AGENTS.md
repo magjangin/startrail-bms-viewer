@@ -1,6 +1,6 @@
 # startrail-bms-viewer (`AGENTS.md`)
 
-**Sixtar Gate: STARTRAIL (Steam App ID `1802720`, Build `26945073`, LastUpdated `2026-11-27`, `AutoUpdateBehavior=0` 미고정)** 전용 독립 번들 BMS 뷰어 & 추출기(`.NET 10.0` + `Avalonia 12.2.1` + `AssetsTools.NET 3.0.2` + `Fmod5Sharp 3.0.1`).
+**Sixtar Gate: STARTRAIL (Steam App ID `1802720`, Build `26945073`, LastUpdated `2026-11-27`, `AutoUpdateBehavior=0` 미고정)** 전용 독립 번들 BMS 뷰어 & 추출기(`.NET 10.0` + `Avalonia 12.2.2` + `AssetsTools.NET 3.0.2` + `Fmod5Sharp 3.0.1`).
 
 - `aa\StandaloneWindows64\*_assets_all_*.bundle`의 `SXGTBIN_*`을 `LyrebirdDecrypter` + `MikazukiParser`로 파싱하고, `<곡ID>_jacket` (`16:9` 직사각형)과 `<곡ID>.bank` (FSB5 Vorbis `.ogg`)를 추출한다.
 - `#BMSEDITER_PROFILE startrail` (`16` LL, `11` L, `12` R, `13` RR, `14` LT, `15` RT, `18` GATE 채널, 홀드 `02`/`03`, 게이트 개폐 `04`/`05`) 규격으로 `.bms`를 생성한다.
@@ -35,3 +35,12 @@ dotnet run --project "H:\source\repos\startrail-bms-viewer\StartrailBmsViewer.cs
 - `sense` `SXGTBIN_17_L`과 `alicein` `SXGTBIN_16`은 `LEN`이 0과 음수로 깨져 있어 게임 규칙대로 해도 음악과 맞지 않는다. 같은 곡 다른 난이도의 `#ARB`를 빌리면 노트가 100% 겹치므로 그렇게 읽는다(`MikazukiParser.BorrowTempo`). **이 두 곡은 다시 뽑아야 한다.** 다른 채보는 곡 끝의 쓸모없는 BPM 줄만 사라지고 노트는 그대로다.
 - STARGAZER 채보 168개에는 이런 경우가 없어 STARGAZER 뷰어는 고치지 않았다.
 - Rust판 `startrail-bms-viewer-rs`와 전 채보 출력이 같아야 한다(2,247개 중 2,245개 동일, 나머지 둘은 칸 반올림 2ms 이내).
+
+## 화면 모양 (2026-12-23)
+
+- 시작 화면에 목록 안내(찾는 중·검색 결과 없음·곡 없음)와 미리보기 안내가 나온다. 안내·끌어다 놓기·단축키는 모두 `MainWindow.Guide.cs`에 있고, 곡을 읽고 내보내는 흐름(`MainWindow.axaml.cs`)은 건드리지 않는다. 뷰어 7곳이 같은 파일을 쓴다(이름공간과 목록 이름만 다름).
+- 단축키: Ctrl+F 검색, Ctrl+E 폴더째 추출, Ctrl+S `.bms` 내보내기, F5 다시 스캔, 경로 칸에서 Enter.
+- 스캔 중인지는 상태 문구가 `중...`으로 끝나는지로 판단한다. 문구를 바꿀 때 이 끝말을 지킨다.
+- `Styles/Hwa.axaml`은 도구 31곳이 함께 쓰는 공통 모양이다(버튼·탭 크기, 카드, 순서 번호, 빈 목록 안내). **이 저장소에서만 고치지 말 것.** 이 도구에만 필요한 모양은 `App.axaml`이나 화면 파일에 둔다. 강조색과 바탕색은 `App.axaml`의 `FluentTheme.Palettes`에 있다.
+- 빈 목록에는 다음에 할 일을 적는다(`StackPanel Classes="empty"`). 목록 항목 수 바인딩은 `IsVisible="{Binding !#목록이름.ItemCount}"`.
+- 화면 확인은 Avalonia.Headless로 실제 앱을 창 없이 띄워 그림으로 뽑아서 했다(어두운 테마). 마우스로 직접 눌러 보는 실기는 하지 않았다.

@@ -11,6 +11,10 @@ A standalone bundle BMS viewer & exporter for **Sixtar Gate: STARTRAIL**.
 - Extracts `<songID>_jacket` cover art (`16:9` rectangle) and `<songID>.bank` audio (FSB5 Vorbis `.ogg`)
 - Generates `.bms` in the `#BMSEDITER_PROFILE startrail` format (channels `16` LL, `11` L, `12` R, `13` RR, `14` LT, `15` RT, `18` GATE, holds `02`/`03`, gate open/close `04`/`05`). These are the lanes the sxtg2 mod reads, so a chart loaded back lands on its original keys. Bar lines and effect markers are not notes and are not exported.
 
+## Tips
+- Pick the game folder with **폴더 찾기…** (Browse) or drop it onto the window.
+- Shortcuts: `Ctrl+F` search, `Ctrl+E` extract to a folder, `Ctrl+S` export `.bms`, `F5` rescan
+
 ## BMS Output Rules
 - Channels and keysound codes follow the `#BMSEDITER_PROFILE` format above.
 - Audio offset: measure 0 starts `#TPO::VAL` ms into the audio, so `-TPO` is written. `#BMSEDITER_OFFSET <ms>` is written right below `#BMSEDITER_PROFILE` in `0.####` format and omitted when 0 (editor rule: chart time = audio time + ms/1000, limited to ±60000 ms).
@@ -25,7 +29,7 @@ A standalone bundle BMS viewer & exporter for **Sixtar Gate: STARTRAIL**.
 
 ## Tech Stack
 - `.NET 10.0`
-- `Avalonia 12.2.1`
+- `Avalonia 12.2.2`
 - `AssetsTools.NET 3.0.2`
 - `Fmod5Sharp 3.0.1`
 
