@@ -21,7 +21,12 @@ public static class LyrebirdDecrypter
             && head.Contains('X');
     }
 
-    public static string Decrypt(string raw)
+    public static string Decrypt(string raw) => Decrypt(raw, maxCode: 127);
+
+    /// <summary>곡 표처럼 한글·일본어가 든 글을 푼다. 채보는 ASCII만 받는 <see cref="Decrypt(string)"/>를 쓴다.</summary>
+    public static string DecryptUnicode(string raw) => Decrypt(raw, maxCode: char.MaxValue);
+
+    private static string Decrypt(string raw, int maxCode)
     {
         if (string.IsNullOrEmpty(raw)) return string.Empty;
 
@@ -30,7 +35,7 @@ public static class LyrebirdDecrypter
                           .Replace("\n", "", StringComparison.Ordinal);
 
         var boxed = BoxInvert(noNl, BoxSize).Trim('F');
-        var ascii = DecodeAscii(boxed);
+        var ascii = DecodeCharCodes(boxed, maxCode);
         var chars = ascii.ToCharArray();
         Array.Reverse(chars);
         return new string(chars);
@@ -52,7 +57,7 @@ public static class LyrebirdDecrypter
         return sb.ToString();
     }
 
-    private static string DecodeAscii(string s)
+    private static string DecodeCharCodes(string s, int maxCode)
     {
         var sb = new StringBuilder(s.Length / 3);
         int start = 0;
@@ -60,7 +65,7 @@ public static class LyrebirdDecrypter
         {
             if (i == s.Length || s[i] == 'X')
             {
-                if (i > start && int.TryParse(s.AsSpan(start, i - start), NumberStyles.None, CultureInfo.InvariantCulture, out int code) && code > 0 && code < 128)
+                if (i > start && int.TryParse(s.AsSpan(start, i - start), NumberStyles.None, CultureInfo.InvariantCulture, out int code) && code > 0 && code <= maxCode)
                     sb.Append((char)code);
                 start = i + 1;
             }

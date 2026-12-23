@@ -23,12 +23,12 @@
     </Grid>
 
     <!-- 본문 -->
-    <Grid Grid.Row="1" ColumnDefinitions="340,*" ColumnSpacing="12">
+    <Grid Grid.Row="1" ColumnDefinitions="372,*" ColumnSpacing="12">
       <!-- 왼쪽: 검색 + 곡 목록 -->
       <Grid Grid.Column="0" RowDefinitions="Auto,*" RowSpacing="8">
-        <TextBox x:Name="SearchBox" Grid.Row="0" PlaceholderText="곡 검색..." TextChanged="OnSearchChanged" />
+        <TextBox x:Name="SearchBox" Grid.Row="0" PlaceholderText="제목·아티스트·곡 ID 검색" TextChanged="OnSearchChanged" />
         <Panel Grid.Row="1">
-          <ListBox x:Name="SongList" SelectionChanged="OnSongSelected"
+          <ListBox x:Name="SongList" Classes="songs rows" SelectionChanged="OnSongSelected"
                    Background="#15171F" BorderBrush="#2A2F3D" BorderThickness="1" CornerRadius="4" />
           <StackPanel x:Name="ListGuide" Classes="empty">
             <TextBlock x:Name="ListGuideTitle" Classes="section" />

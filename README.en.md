@@ -7,6 +7,7 @@
 A standalone bundle BMS viewer & exporter for **Sixtar Gate: STARTRAIL**.
 
 ## Features
+- Song list: jackets on the left like the in-game list, with song title, artist and levels; search by title, artist or ID
 - Parses `SXGTBIN_*` in `aa\StandaloneWindows64\*_assets_all_*.bundle` with `LyrebirdDecrypter` + `MikazukiParser`
 - Extracts `<songID>_jacket` cover art (`16:9` rectangle) and `<songID>.bank` audio (FSB5 Vorbis `.ogg`)
 - Generates `.bms` in the `#BMSEDITER_PROFILE startrail` format (channels `16` LL, `11` L, `12` R, `13` RR, `14` LT, `15` RT, `18` GATE, holds `02`/`03`, gate open/close `04`/`05`). These are the lanes the sxtg2 mod reads, so a chart loaded back lands on its original keys. Bar lines and effect markers are not notes and are not exported.
@@ -40,5 +41,5 @@ dotnet test StartrailBmsViewer.Tests\StartrailBmsViewer.Tests.csproj -c Release
 dotnet run --project StartrailBmsViewer.csproj -c Release
 ```
 
-- Unit tests: 43 xUnit tests (`StartrailBmsViewer.Tests`)
+- Unit tests: 77 xUnit tests (`StartrailBmsViewer.Tests`)
 - Single-file EXE packaging: `publish.bat` (`publish\StartrailBmsViewer.exe`, `win-x64`)

@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
+using Hwa.Jackets;
 using RhythmBmsViewer.Core.Models;
 using RhythmBmsViewer.Core.Services;
 
@@ -40,6 +41,8 @@ public partial class MainWindow : Window
     {
         _fixedGame = fixedGame;
         InitializeComponent();
+        var jackets = new JacketLoader("startrail"); // 곡 목록의 자켓을 읽는다.
+        Closed += (_, _) => jackets.Dispose();
         InitGuide();
         if (fixedGame is { } g)
         {
@@ -133,8 +136,20 @@ public partial class MainWindow : Window
         string q = (SearchBox.Text ?? string.Empty).Trim();
         _filteredSongs = string.IsNullOrEmpty(q)
             ? _allSongs
-            : _allSongs.Where(s => s.Title.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
-        SongList.ItemsSource = _filteredSongs.Select(s => s.Title).ToList();
+            : _allSongs.Where(s =>
+                s.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                s.GameTitle?.Contains(q, StringComparison.OrdinalIgnoreCase) == true ||
+                s.Artist?.Contains(q, StringComparison.OrdinalIgnoreCase) == true).ToList();
+        SongList.ItemsSource = _filteredSongs.Select(ToRow).ToList();
+    }
+
+    private static SongRow ToRow(SongEntry song)
+    {
+        var info = new List<string>();
+        if (!string.IsNullOrWhiteSpace(song.Level)) info.Add($"Lv {song.Level}");
+        else if (song.Charts.Count > 0) info.Add($"채보 {song.Charts.Count}개");
+        if (song.ListTitle != song.Id) info.Add(song.Id);
+        return new SongRow(song.ListTitle, song.Artist, string.Join("  ·  ", info), song.Jacket);
     }
 
     private async void OnSongSelected(object? sender, SelectionChangedEventArgs e)
@@ -152,7 +167,7 @@ public partial class MainWindow : Window
         _currentSlots = [];
         CoverImage.Source = null;
         ReplaceCoverBitmap(null);
-        SongTitleText.Text = song.Title;
+        SongTitleText.Text = string.IsNullOrWhiteSpace(song.Artist) ? song.ListTitle : $"{song.ListTitle} - {song.Artist}";
         ChartCombo.ItemsSource = null;
         NoCoverText.IsVisible = true;
         ClearChartPreview();

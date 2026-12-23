@@ -7,6 +7,7 @@ using AssetsTools.NET.Extra;
 using AssetsTools.NET.Texture;
 using Fmod5Sharp;
 using Fmod5Sharp.FmodTypes;
+using Hwa.Jackets;
 using RhythmBmsViewer.Core.Models;
 using RhythmBmsViewer.Core.Parsers;
 
@@ -76,11 +77,22 @@ public static class GameBundleScanner
         return list;
     }
 
+    /// <summary>곡 번들과 이름 모양만 같은 화면 자료. 곡 목록에 나오면 채보가 없는 빈 줄이 된다.</summary>
+    private static readonly HashSet<string> NonSongBundles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "banner", "contents", "coursejacket", "coursethumbnail", "emoticon", "icon", "licensetest",
+        "live2dcharacter", "select", "session", "thumbnail", "videoclip",
+    };
+
     private static IReadOnlyList<SongEntry> ScanStartrail(string gameRoot)
     {
         var saDir = Path.Combine(gameRoot, "Sixtar Gate STARTRAIL_Data", "StreamingAssets");
         var aaDir = Path.Combine(saDir, "aa", "StandaloneWindows64");
         if (!Directory.Exists(aaDir)) return [];
+
+        var titles = StartrailTitles.Load(Path.Combine(gameRoot, "Sixtar Gate STARTRAIL_Data"));
+        // 게임이 곡 고르는 화면에 쓰는 정사각 썸네일. 곡 번들의 자켓(16:9, 곡당 수십 MB)을 열지 않아도 된다.
+        string? thumbnails = Directory.GetFiles(aaDir, "thumbnail_assets_all_*.bundle").FirstOrDefault();
 
         var list = new List<SongEntry>();
         foreach (var file in Directory.GetFiles(aaDir, "*_assets_all_*.bundle"))
@@ -95,6 +107,8 @@ public static class GameBundleScanner
                 continue;
 
             string bankPath = Path.Combine(saDir, songId + ".bank");
+            if (NonSongBundles.Contains(songId) && !File.Exists(bankPath)) continue;
+            var title = titles.GetValueOrDefault(songId);
             list.Add(new SongEntry(
                 GameKind.Startrail,
                 songId,
@@ -104,9 +118,15 @@ public static class GameBundleScanner
                 file,
                 songId + "_jacket",
                 File.Exists(bankPath) ? bankPath : null
-            ));
+            )
+            {
+                GameTitle = title?.Title,
+                Artist = title?.Artist,
+                Level = title?.Level,
+                Jacket = thumbnails != null ? new JacketRef(thumbnails, "#THUMB_" + songId) : new JacketRef(file, songId + "_jacket"),
+            });
         }
-        list.Sort((a, b) => string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase));
+        list.Sort((a, b) => string.Compare(a.ListTitle, b.ListTitle, StringComparison.CurrentCultureIgnoreCase));
         return list;
     }
 

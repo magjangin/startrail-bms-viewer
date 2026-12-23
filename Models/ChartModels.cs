@@ -1,3 +1,5 @@
+using Hwa.Jackets;
+
 namespace RhythmBmsViewer.Core.Models;
 
 public enum GameKind
@@ -29,6 +31,15 @@ public sealed record SongEntry(
 )
 {
     public string DisplayName => $"{Title} ({Charts.Count}개 차트)";
+
+    /// <summary>게임 화면에 나오는 곡 제목. 게임의 곡 표에 없으면 null이고 <see cref="Title"/>을 대신 보여 준다. BMS에는 쓰지 않는다.</summary>
+    public string? GameTitle { get; init; }
+    public string? Artist { get; init; }
+    public string? Level { get; init; }
+    /// <summary>곡 목록에 보일 자켓</summary>
+    public JacketRef? Jacket { get; init; }
+
+    public string ListTitle => string.IsNullOrWhiteSpace(GameTitle) ? Title : GameTitle;
 }
 
 public sealed record ChartSlot(

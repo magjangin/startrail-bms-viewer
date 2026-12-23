@@ -5,6 +5,7 @@
 **Sixtar Gate: STARTRAIL** 전용 독립 번들 BMS 뷰어 & 추출기입니다.
 
 ## 주요 기능
+- 곡 목록: 게임 화면처럼 맨 왼쪽에 자켓이 보이고 곡 제목·아티스트·난이도로 보여 주며, 제목·아티스트·ID로 검색됩니다.
 - `aa\StandaloneWindows64\*_assets_all_*.bundle`의 `SXGTBIN_*`을 `LyrebirdDecrypter` + `MikazukiParser`로 파싱
 - `<곡ID>_jacket` (`16:9` 직사각형) 커버 및 `<곡ID>.bank` (FSB5 Vorbis `.ogg`) 오디오 추출
 - `#BMSEDITER_PROFILE startrail` (`16` LL, `11` L, `12` R, `13` RR, `14` LT, `15` RT, `18` GATE 채널, 홀드 `02`/`03`, 게이트 열림/닫힘 `04`/`05`) 규격으로 `.bms` 생성. sxtg2 모드가 읽는 레인과 같아 다시 넣으면 원래 건반에 놓입니다. 마디선·연출 마커는 노트가 아니므로 내보내지 않습니다.
@@ -38,5 +39,5 @@ dotnet test StartrailBmsViewer.Tests\StartrailBmsViewer.Tests.csproj -c Release
 dotnet run --project StartrailBmsViewer.csproj -c Release
 ```
 
-- 단위 테스트: xUnit 43개 (`StartrailBmsViewer.Tests`)
+- 단위 테스트: xUnit 77개 (`StartrailBmsViewer.Tests`)
 - 단일 파일 EXE 패키징: `publish.bat` (`publish\StartrailBmsViewer.exe`, `win-x64`)

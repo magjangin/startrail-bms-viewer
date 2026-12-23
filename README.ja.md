@@ -7,6 +7,7 @@
 **Sixtar Gate: STARTRAIL** 専用のスタンドアロン・バンドル BMS ビューア & エクスポーターです。
 
 ## 主な機能
+- 曲リスト：ゲーム画面のように左端にジャケットを表示し、曲名・アーティスト・難易度も並びます。曲名・アーティスト・IDで検索できます。
 - `aa\StandaloneWindows64\*_assets_all_*.bundle` 内の `SXGTBIN_*` を `LyrebirdDecrypter` + `MikazukiParser` で解析
 - `<楽曲ID>_jacket`（`16:9` の長方形）カバーアートと `<楽曲ID>.bank`（FSB5 Vorbis `.ogg`）オーディオを抽出
 - `#BMSEDITER_PROFILE startrail`（`16` LL、`11` L、`12` R、`13` RR、`14` LT、`15` RT、`18` GATE チャンネル、ホールド `02`/`03`、ゲート開閉 `04`/`05`）形式で `.bms` を生成。sxtg2 モッドが読むレーンと同じなので、読み込み直すと元の鍵盤に置かれます。小節線・演出マーカーはノートではないため出力しません。
@@ -40,5 +41,5 @@ dotnet test StartrailBmsViewer.Tests\StartrailBmsViewer.Tests.csproj -c Release
 dotnet run --project StartrailBmsViewer.csproj -c Release
 ```
 
-- ユニットテスト: xUnit 43 件 (`StartrailBmsViewer.Tests`)
+- ユニットテスト: xUnit 77 件 (`StartrailBmsViewer.Tests`)
 - 単一ファイル EXE パッケージ: `publish.bat` (`publish\StartrailBmsViewer.exe`, `win-x64`)
