@@ -41,5 +41,5 @@ dotnet test StartrailBmsViewer.Tests\StartrailBmsViewer.Tests.csproj -c Release
 dotnet run --project StartrailBmsViewer.csproj -c Release
 ```
 
-- ユニットテスト: xUnit 78 件 (`StartrailBmsViewer.Tests`)
+- ユニットテスト: xUnit 83 件 (`StartrailBmsViewer.Tests`)
 - 単一ファイル EXE パッケージ: `publish.bat` (`publish\StartrailBmsViewer.exe`, `win-x64`)
