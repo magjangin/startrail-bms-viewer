@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Hwa.Jackets;
@@ -48,7 +49,7 @@ public static partial class StartrailTitles
     {
         foreach (var row in ParseCsv(csv))
         {
-            if (row.Count < 7 || !int.TryParse(row[0], out _)) continue;
+            if (row.Count < 7 || !int.TryParse(row[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out _)) continue;
             string id = row[1].Trim(), title = row[4].Trim();
             if (id.Length == 0 || title.Length == 0) continue;
             string level = string.Join(" / ", row[2].Split('/', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(x => x.TrimStart('0')));
@@ -86,7 +87,7 @@ public static partial class StartrailTitles
     /// <c>starlight</c>처럼 번호가 없는 특별 채보의 난이도는 알 수 없어 뺀다.
     /// </summary>
     public static IReadOnlyDictionary<string, string> ChartLevels(string catalog) => NumberedChart().Matches(catalog)
-        .GroupBy(m => m.Groups[1].Value, m => int.Parse(m.Groups[2].Value), StringComparer.OrdinalIgnoreCase)
+        .GroupBy(m => m.Groups[1].Value, m => int.Parse(m.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture), StringComparer.OrdinalIgnoreCase)
         .ToDictionary(g => g.Key, g => string.Join(" / ", g.Distinct().Order()), StringComparer.OrdinalIgnoreCase);
 
     [GeneratedRegex("Assets/Tracks/([^/\"]+)/SXGTBIN_([0-9]{1,3})\\.")]
