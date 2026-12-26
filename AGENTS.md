@@ -14,7 +14,7 @@ dotnet build "H:\source\repos\startrail-bms-viewer\StartrailBmsViewer.csproj" -c
 dotnet test "H:\source\repos\startrail-bms-viewer\StartrailBmsViewer.Tests\StartrailBmsViewer.Tests.csproj" -c Release
 dotnet run --project "H:\source\repos\startrail-bms-viewer\StartrailBmsViewer.csproj" -c Release
 ```
-- 단위 테스트: xUnit 83개 (`StartrailBmsViewer.Tests`: `StartrailCoreTests`, `StartrailLaneTests`, `BmsExportRulesTests`, `ResourceGuardTests`).
+- 단위 테스트: xUnit 86개 (`StartrailBmsViewer.Tests`: `BmsEventGridPlacementTests`, `BmsExportRulesTests`, `JacketTests`, `MikazukiTimingTests`, `ResourceGuardTests`, `StartrailCoreTests`, `StartrailLaneTests`, `StartrailTitlesTests`).
 
 ## 레인 배정의 근거 (2026-12-22)
 
@@ -43,7 +43,7 @@ dotnet run --project "H:\source\repos\startrail-bms-viewer\StartrailBmsViewer.cs
 - 전체 2,247개 채보를 sxtg2 파서로 다시 읽은 비교: 못 찾은 노트 4 → 0개(최대 0.96ms). 거의 모든 채보가 원래 192분할에 맞아 다시 뽑지 않아도 된다.
 - **왕복 대조(2026-12-24, 2026-12-26에 sxtg2 v1.10.2·STARTRAIL v2.18.1로 다시 해도 같음):** 2,247개 채보(노트 1,519,267개)를 sxtg2 모드와 STARTRAIL 모드 v2.14.0 해석기로 다시 읽었다. sxtg2는 모두 0.03ms 안에서 같고, STARTRAIL은 7개만 다르다. 모두 원본이 깨진 `alicein` 16과 `sense` 17_L의 길이 0 게이트·겹친 게이트라 고치지 않는다.
 - 두 판 비교(2026-12-23): 2,247개 채보 중 2,245개가 두 판에서 완전히 같고, 둘은 이웃 칸 하나 차이다.
-- 테스트: `BmsEventGridPlacementTests` 포함 xUnit 83개 통과.
+- 테스트: `BmsEventGridPlacementTests` 포함 xUnit 86개 통과.
 
 ## 화면 모양 (2026-12-23)
 

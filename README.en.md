@@ -21,7 +21,7 @@ A standalone bundle BMS viewer & exporter for **Sixtar Gate: STARTRAIL**.
 - Audio offset: measure 0 starts `#TPO::VAL` ms into the audio, so `-TPO` is written. `#BMSEDITER_OFFSET <ms>` is written right below `#BMSEDITER_PROFILE` in `0.####` format and omitted when 0 (editor rule: chart time = audio time + ms/1000, limited to ±60000 ms).
 - Collisions: events that land on the same channel and slot (768 per measure) are never overwritten. A hold end wins and the following hold start/note is moved 1/768 measure later; distinct times that round to the same slot go to neighboring slots in time order. Simultaneous notes are kept by moving one to a free slot 1/768 measure away. Only when the neighboring slots are also taken are they merged, and the status bar shows a "N notes overlapped and were merged" warning.
 - BPM table: BPM values are rounded to the printed precision (3 decimals) and registered once in `#BPM01-FF`; beyond 255 distinct values the remaining changes cannot be written and a warning is shown.
-- File names: Windows-invalid characters in bundle/asset names (`<>:"/\|?*`, control characters) become `_`, trailing dots/spaces are removed, reserved names (`CON`, `PRN`, `AUX`, `NUL`, `COM1-9`, `LPT1-9`) get a `_` prefix, and duplicates within one folder export become `name (2).bms`.
+- File names: Windows-invalid characters in bundle/asset names (`<>:"/\|?*`, control characters) become `_`, trailing dots/spaces are removed, reserved names (`CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`, `COM1-9`, `LPT1-9`) get a `_` prefix, and duplicates within one folder export become `name (2).bms`.
 
 ## Known Limitations
 - In chained holds (end and next start at the same instant) the next start is written 1/768 measure late.
@@ -41,5 +41,5 @@ dotnet test StartrailBmsViewer.Tests\StartrailBmsViewer.Tests.csproj -c Release
 dotnet run --project StartrailBmsViewer.csproj -c Release
 ```
 
-- Unit tests: 83 xUnit tests (`StartrailBmsViewer.Tests`)
+- Unit tests: 86 xUnit tests (`StartrailBmsViewer.Tests`)
 - Single-file EXE packaging: `publish.bat` (`publish\StartrailBmsViewer.exe`, `win-x64`)
