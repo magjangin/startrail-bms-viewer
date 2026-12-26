@@ -90,10 +90,10 @@ public static partial class StartrailTitles
         .GroupBy(m => m.Groups[1].Value, m => int.Parse(m.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture), StringComparer.OrdinalIgnoreCase)
         .ToDictionary(g => g.Key, g => string.Join(" / ", g.Distinct().Order()), StringComparer.OrdinalIgnoreCase);
 
-    [GeneratedRegex("Assets/Tracks/([^/\"]+)/SXGTBIN_([0-9]{1,3})\\.")]
+    [GeneratedRegex("Assets/Tracks/([^/\"]+)/SXGTBIN_([0-9]{1,3})\\.", RegexOptions.CultureInvariant)]
     private static partial Regex NumberedChart();
 
-    [GeneratedRegex(@"\s*아이콘(\s+[A-Z])?\s*$")]
+    [GeneratedRegex(@"\s*아이콘(\s+[A-Z])?\s*$", RegexOptions.CultureInvariant)]
     private static partial Regex IconSuffix();
 
     /// <summary>쉼표 표. 큰따옴표로 묶인 칸 안의 쉼표·줄바꿈·<c>""</c>를 그대로 살린다.</summary>

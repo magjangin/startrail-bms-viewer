@@ -9,10 +9,10 @@ namespace RhythmBmsViewer.Core.Parsers;
 /// </summary>
 public static partial class MikazukiParser
 {
-    [GeneratedRegex(@"VAL:\[(\d+),(\d+)\]")]
+    [GeneratedRegex(@"VAL:\[(\d+),(\d+)\]", RegexOptions.CultureInvariant)]
     private static partial Regex ValRegex();
 
-    [GeneratedRegex(@"LEN:\[(-?\d+),(\d+)\]")]
+    [GeneratedRegex(@"LEN:\[(-?\d+),(\d+)\]", RegexOptions.CultureInvariant)]
     private static partial Regex LenRegex();
 
     /// <summary>

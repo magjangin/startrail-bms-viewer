@@ -30,7 +30,7 @@ public static class BmsExporter
             _ => "startrail"
         };
 
-        double initialBpm = double.IsFinite(chart.InitialBpm) && chart.InitialBpm > 0 ? chart.InitialBpm : 120.0;
+        double initialBpm = double.IsFinite(chart.InitialBpm) && Math.Round(chart.InitialBpm, 3) > 0 ? chart.InitialBpm : 120.0;
         string safeTitle = (titleOverride ?? chart.SongId).Replace('\r', ' ').Replace('\n', ' ');
         string safeChartName = chart.ChartName.Replace('\r', ' ').Replace('\n', ' ');
 
@@ -53,6 +53,8 @@ public static class BmsExporter
             if (!double.IsFinite(ev.Bpm) || ev.Bpm <= 0 || !double.IsFinite(ev.MeasureBeat))
                 continue;
             double key = Math.Round(ev.Bpm, 3);
+            if (!double.IsFinite(key) || key <= 0)
+                continue;
             if (!bpmIds.ContainsKey(key))
             {
                 if (bpmIds.Count >= MaxBpmTableSize)
@@ -60,7 +62,7 @@ public static class BmsExporter
                     droppedBpmChanges++;
                     continue;
                 }
-                bpmIds[key] = (bpmIds.Count + 1).ToString("X2");
+                bpmIds[key] = (bpmIds.Count + 1).ToString("X2", CultureInfo.InvariantCulture);
             }
             // 같은 위치의 BPM 변경이 여러 개면 마지막 값만 유효
             if (emittedBpmChanges.Count > 0 && Math.Abs(emittedBpmChanges[^1].Beat - ev.MeasureBeat) < 1e-9)
